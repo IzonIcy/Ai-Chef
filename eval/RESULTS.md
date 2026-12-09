@@ -2,12 +2,22 @@
 
 ## Baseline
 
-No baseline recorded.
+Apple's on-device Foundation Model, macOS 27.3, commit `a86b255`, 2026-12-09.
+The framework ships no HTTP server, so a local bridge exposed it as an
+OpenAI-compatible endpoint; nothing in the repository depends on that bridge.
 
-The machine that built this eval has no OpenAI key and no local Ollama, so
-`python scripts/eval_ingredients.py` exits with one line: `No AI endpoint set.
-Set OPENAI_API_KEY or OPENAI_BASE_URL (for Ollama).` No score here is measured.
-Do not add one by hand.
+```
+overall precision 0.97  recall 0.95  exact set match 0.85 (17/20)
+```
+
+The three cases that missed:
+
+- `fridge-shelf-meat`: said `raw chicken` where the label says `chicken`.
+- `salad-board`: said `lettuce` where the label says `romaine lettuce`.
+- `fridge-door`: did not name `white wine`.
+
+Synonyms are not folded, so the first two are naming differences rather than
+missed items. The third is a real miss.
 
 ## Recording one
 
