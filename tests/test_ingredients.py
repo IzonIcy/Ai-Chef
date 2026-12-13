@@ -33,6 +33,8 @@ from ingredients import STAPLES, normalize_ingredient
         ('olive oil', 'oil'),
         ('greek yogurt', 'yogurt'),
         ('', ''),
+        ('steak', 'steak'),
+        ('  steak ', 'steak'),
     ],
 )
 def test_normalizes_one_name(raw, normalized):
