@@ -17,6 +17,14 @@ versioning follows [SemVer](https://semver.org/spec/v2.0.0.html).
 - Gamification. Streaks, achievements, weekly challenges, and the two menus that
   showed them are gone; saving a recipe now only saves it.
 
+### Changed
+
+- Typed recipes and starred recipes share one `my_recipes.json` in the data
+  directory, with a `source` field telling them apart. The old
+  `user_recipes.json` and `saved_recipes.json` are merged into it on first read
+  and left on disk. One "My recipes" menu lists and removes both, and "Add a
+  recipe" stays its own menu.
+
 ### Fixed
 
 - Scaling a recipe down to a single unit rendered "1 cups broccoli". Known

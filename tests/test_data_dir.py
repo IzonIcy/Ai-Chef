@@ -2,7 +2,8 @@
 
 import json
 
-from meal_planner import MealPlanner, PantryManager, SavedRecipes
+from meal_planner import MealPlanner, PantryManager
+from recipes import MyRecipes
 
 
 def _expected_file(tmp_path, name):
@@ -18,12 +19,12 @@ def test_data_dir_env_override_used_by_all_classes(tmp_path, monkeypatch):
     planner.save_meal_plan()
 
     PantryManager().save_items()
-    SavedRecipes().save_to_file()
+    MyRecipes().add_typed({'name': 'Test Recipe'})
 
     for name in (
         'meal_plans.json',
         'pantry_inventory.json',
-        'saved_recipes.json',
+        'my_recipes.json',
     ):
         assert _expected_file(tmp_path, name).exists(), f'missing {name}'
 

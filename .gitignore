@@ -43,7 +43,9 @@ wheels/
 Thumbs.db
 
 # Project specific - user-generated data files
+my_recipes.json
 saved_recipes.json
+user_recipes.json
 meal_plans.json
 pantry_inventory.json
 

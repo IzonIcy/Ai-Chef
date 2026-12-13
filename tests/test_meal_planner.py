@@ -4,7 +4,7 @@ import json
 
 import pytest
 
-from meal_planner import MealPlanner, PantryManager, SavedRecipes, _balance_by_cuisine
+from meal_planner import MealPlanner, PantryManager, _balance_by_cuisine
 from recipes import RECIPE_DATABASE
 
 RECIPE_NAMES = {r['name'] for r in RECIPE_DATABASE}
@@ -365,42 +365,3 @@ def test_pantry_expiring_items_skips_malformed_dates(tmp_path, clock):
 
     # Malformed dates are rejected at add time, so nothing expires
     assert pantry.get_expiring_items() == []
-
-
-# ---------------------------------------------------------------------------
-# SavedRecipes
-# ---------------------------------------------------------------------------
-
-
-def test_saved_recipes_add_rejects_duplicates_and_searches(tmp_path, clock):
-    saved = SavedRecipes(filename=str(tmp_path / 'saved.json'))
-    recipe = {'name': 'Beef Tacos', 'cook_time': 20}
-
-    assert saved.add_recipe(dict(recipe)) is True
-    assert saved.add_recipe(dict(recipe)) is False  # duplicate
-
-    all_saved = saved.get_all_saved()
-    assert len(all_saved) == 1
-    assert 'saved_at' in all_saved[0]
-
-    assert [r['name'] for r in saved.search_saved('beef')] == ['Beef Tacos']
-    assert saved.search_saved('salmon') == []
-
-
-def test_saved_recipes_remove_returns_true_then_false(tmp_path, clock):
-    saved = SavedRecipes(filename=str(tmp_path / 'saved.json'))
-    saved.add_recipe({'name': 'Beef Tacos'})
-
-    assert saved.remove_recipe('Beef Tacos') is True
-    assert saved.get_all_saved() == []
-    assert saved.remove_recipe('Beef Tacos') is False
-
-
-def test_saved_recipes_persist_across_reload(tmp_path, clock):
-    saved_file = tmp_path / 'saved.json'
-    saved = SavedRecipes(filename=str(saved_file))
-    saved.add_recipe({'name': 'Beef Tacos'})
-
-    reloaded = SavedRecipes(filename=str(saved_file))
-
-    assert [r['name'] for r in reloaded.get_all_saved()] == ['Beef Tacos']

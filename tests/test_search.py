@@ -10,7 +10,7 @@ import pytest
 
 from recipes import (
     RECIPE_DATABASE,
-    add_user_recipe,
+    MyRecipes,
     all_cuisines,
     search_recipes,
 )
@@ -103,7 +103,7 @@ def test_search_ignores_extra_whitespace():
 
 def test_search_ranks_name_matches_above_ingredient_matches(tmp_path, monkeypatch):
     monkeypatch.setenv('AI_CHEF_DATA_DIR', str(tmp_path / 'data'))
-    add_user_recipe(dict(_CHICKEN_SIDE_RECIPE))
+    MyRecipes().add_typed(dict(_CHICKEN_SIDE_RECIPE))
 
     names = [r['name'] for r in search_recipes('chicken')]
 
@@ -137,7 +137,7 @@ def test_search_does_not_mutate_the_database():
 
 def test_search_includes_user_defined_recipes(tmp_path, monkeypatch):
     monkeypatch.setenv('AI_CHEF_DATA_DIR', str(tmp_path / 'data'))
-    assert add_user_recipe(dict(_USER_RECIPE)) is True
+    assert MyRecipes().add_typed(dict(_USER_RECIPE)) is True
 
     results = search_recipes('casserole')
     assert [r['name'] for r in results] == ['Grandma Casserole']
@@ -149,7 +149,7 @@ def test_search_finds_user_recipe_by_a_term_the_builtins_lack(tmp_path, monkeypa
     # Premise check: no built-in recipe mentions gochujang.
     assert search_recipes('gochujang') == []
 
-    add_user_recipe(dict(_USER_RECIPE))
+    MyRecipes().add_typed(dict(_USER_RECIPE))
     assert [r['name'] for r in search_recipes('gochujang')] == ['Grandma Casserole']
 
 
@@ -164,13 +164,12 @@ def test_all_cuisines_lists_every_cuisine_sorted_and_deduplicated():
 
 def test_all_cuisines_includes_user_recipe_cuisines(tmp_path, monkeypatch):
     monkeypatch.setenv('AI_CHEF_DATA_DIR', str(tmp_path / 'data'))
-    add_user_recipe(dict(_USER_RECIPE))
+    MyRecipes().add_typed(dict(_USER_RECIPE))
     assert 'Comfort' in all_cuisines()
 
 
 def test_all_cuisines_is_empty_when_there_are_no_recipes(monkeypatch):
     monkeypatch.setattr('recipes.RECIPE_DATABASE', [])
-    monkeypatch.setattr('recipes.load_user_recipes', lambda: [])
     assert all_cuisines() == []
 
 

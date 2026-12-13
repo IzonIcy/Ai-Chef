@@ -25,16 +25,14 @@ from ai_generator import (
     suggest_substitutions,
 )
 from data_dir import get_data_dir
-from meal_planner import MealPlanner, PantryManager, SavedRecipes
+from meal_planner import MealPlanner, PantryManager
 from recipes import (
     RECIPE_DATABASE,
-    add_user_recipe,
+    MyRecipes,
     all_cuisines,
     filter_recipes,
     find_recipes_by_ingredients,
     get_recipe_by_name,
-    load_user_recipes,
-    remove_user_recipe,
     scale_recipe,
     search_recipes,
 )
@@ -81,7 +79,7 @@ def save_recipe_and_record(recipe):
     Returns True if the recipe was newly saved. Prints nothing when the
     recipe was already saved, so callers can decide how to report that.
     """
-    if not SavedRecipes().add_recipe(recipe):
+    if not MyRecipes().add_saved(recipe):
         return False
 
     console.print('[green]✓ Recipe saved![/green]')
@@ -565,38 +563,36 @@ def meal_planning_menu():  # noqa: C901
             console.print('[red]Recipe not found.[/red]')
 
 
-def saved_recipes_menu():
-    """Menu for viewing saved recipes."""
-    console.print('\n[bold yellow]💾 Saved Recipes[/bold yellow]\n')
+def my_recipes_menu():
+    """Menu for the user's typed and saved recipes."""
+    console.print('\n[bold yellow]📚 My Recipes[/bold yellow]\n')
 
-    saved_recipes = SavedRecipes()
-    saved = saved_recipes.get_all_saved()
+    my_recipes = MyRecipes()
+    entries = my_recipes.get_all()
 
-    if not saved:
+    if not entries:
         console.print(
-            '[yellow]No saved recipes yet. Save some from the recipe '
+            '[yellow]No recipes yet. Add one here or save one from the '
             'finder or AI generator![/yellow]'
         )
         return
 
-    # Display saved recipes
-    saved_table = Table(show_header=True, header_style='bold cyan', box=box.ROUNDED)
-    saved_table.add_column('#', style='dim', width=3)
-    saved_table.add_column('Recipe Name', style='yellow')
-    saved_table.add_column('Saved At', style='dim')
+    recipe_table = Table(show_header=True, header_style='bold cyan', box=box.ROUNDED)
+    recipe_table.add_column('#', style='dim', width=3)
+    recipe_table.add_column('Recipe Name', style='yellow')
+    recipe_table.add_column('Source', justify='center')
 
-    for idx, recipe in enumerate(saved, 1):
-        saved_table.add_row(
+    for idx, recipe in enumerate(entries, 1):
+        recipe_table.add_row(
             str(idx),
             _escape_markup(recipe.get('name', 'Unknown')),
-            _escape_markup(recipe.get('saved_at', '')),
+            _escape_markup(recipe.get('source', 'saved').title()),
         )
 
-    console.print(saved_table)
+    console.print(recipe_table)
 
-    # Options
     console.print('\n1. View recipe details')
-    console.print('2. Remove from favorites')
+    console.print('2. Remove a recipe')
     console.print('3. Go back')
 
     choice = Prompt.ask('\nSelect an option', choices=['1', '2', '3'])
@@ -605,9 +601,9 @@ def saved_recipes_menu():
         recipe_num = Prompt.ask('Enter recipe number')
         try:
             idx = int(recipe_num) - 1
-            if 0 <= idx < len(saved):
-                display_recipe(saved[idx])
-                maybe_show_scaled(saved[idx])
+            if 0 <= idx < len(entries):
+                display_recipe(entries[idx])
+                maybe_show_scaled(entries[idx])
         except ValueError:
             console.print('[red]Invalid selection.[/red]')
 
@@ -615,10 +611,10 @@ def saved_recipes_menu():
         recipe_num = Prompt.ask('Enter recipe number to remove')
         try:
             idx = int(recipe_num) - 1
-            if 0 <= idx < len(saved):
-                recipe_name = saved[idx]['name']
-                if saved_recipes.remove_recipe(recipe_name):
-                    console.print(f'[green]✓ Removed {recipe_name} from favorites.[/green]')
+            if 0 <= idx < len(entries):
+                recipe_name = entries[idx]['name']
+                if my_recipes.remove(recipe_name):
+                    console.print(f'[green]✓ Removed {_escape_markup(recipe_name)}.[/green]')
         except ValueError:
             console.print('[red]Invalid selection.[/red]')
 
@@ -712,10 +708,8 @@ def browse_all_recipes():
                 display_recipe(filtered[idx])
                 maybe_show_scaled(filtered[idx])
 
-                if Confirm.ask('Save this recipe?'):
-                    saved_recipes = SavedRecipes()
-                    if saved_recipes.add_recipe(filtered[idx]):
-                        console.print('[green]✓ Recipe saved![/green]')
+                if Confirm.ask('Save this recipe?') and MyRecipes().add_saved(filtered[idx]):
+                    console.print('[green]✓ Recipe saved![/green]')
         except ValueError:
             console.print('[red]Invalid selection.[/red]')
 
@@ -736,9 +730,9 @@ def maybe_show_scaled(recipe):
     display_recipe(scale_recipe(recipe, factor))
 
 
-def add_user_recipe_menu():
+def add_recipe_menu():
     """Menu for adding a custom recipe."""
-    console.print('\n[bold yellow]➕ Add Your Own Recipe[/bold yellow]\n')
+    console.print('\n[bold yellow]➕ Add a Recipe[/bold yellow]\n')
 
     name = Prompt.ask('Recipe name').strip()
     if not name:
@@ -791,32 +785,10 @@ def add_user_recipe_menu():
         'servings': servings,
         'instructions': instructions,
     }
-    if add_user_recipe(recipe):
+    if MyRecipes().add_typed(recipe):
         console.print(f"[green]✓ Saved '{_escape_markup(name)}' to your recipes.[/green]")
     else:
         console.print(f"[yellow]A recipe named '{_escape_markup(name)}' already exists.[/yellow]")
-
-
-def remove_user_recipe_menu():
-    """Menu for removing a user-defined recipe."""
-    console.print('\n[bold yellow]🗑️ Remove a User Recipe[/bold yellow]\n')
-
-    user_recipes = load_user_recipes()
-    if not user_recipes:
-        console.print('[yellow]You have no user recipes yet.[/yellow]')
-        return
-
-    for idx, recipe in enumerate(user_recipes, 1):
-        console.print(f'{idx}. {_escape_markup(recipe.get("name", "Unknown"))}')
-
-    choice_input = Prompt.ask('\nEnter number to remove (Enter to cancel)', default='')
-    idx = parse_optional_int(choice_input)
-    if idx is None or not (1 <= idx <= len(user_recipes)):
-        return
-
-    removed = user_recipes[idx - 1]
-    if remove_user_recipe(removed.get('name', '')):
-        console.print(f"[green]✓ Removed '{_escape_markup(removed.get('name'))}'.[/green]")
 
 
 def main_menu():  # noqa: C901
@@ -828,18 +800,17 @@ def main_menu():  # noqa: C901
         console.print('[cyan]2.[/cyan] 🤖 Generate custom recipe with AI')
         console.print('[cyan]3.[/cyan] 📅 Meal planning')
         console.print('[cyan]4.[/cyan] 🥫 Pantry manager')
-        console.print('[cyan]5.[/cyan] 💾 View saved recipes')
+        console.print('[cyan]5.[/cyan] 📚 My recipes')
         console.print('[cyan]6.[/cyan] 📖 Browse all recipes')
         console.print('[cyan]7.[/cyan] 💡 AI cooking tips')
         console.print('[cyan]8.[/cyan] 🔁 Ingredient substitutions')
-        console.print('[cyan]9.[/cyan] ➕ Add your own recipe')
-        console.print('[cyan]10.[/cyan] 🗑️ Remove a user recipe')
-        console.print('[cyan]11.[/cyan] 🚪 Exit')
+        console.print('[cyan]9.[/cyan] ➕ Add a recipe')
+        console.print('[cyan]10.[/cyan] 🚪 Exit')
         console.print('[bold cyan]━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━[/bold cyan]')
 
         choice = Prompt.ask(
             '\nSelect an option',
-            choices=['1', '2', '3', '4', '5', '6', '7', '8', '9', '10', '11'],
+            choices=['1', '2', '3', '4', '5', '6', '7', '8', '9', '10'],
         )
 
         if choice == '1':
@@ -851,7 +822,7 @@ def main_menu():  # noqa: C901
         elif choice == '4':
             pantry_menu()
         elif choice == '5':
-            saved_recipes_menu()
+            my_recipes_menu()
         elif choice == '6':
             browse_all_recipes()
         elif choice == '7':
@@ -859,10 +830,8 @@ def main_menu():  # noqa: C901
         elif choice == '8':
             ingredient_substitutions_menu()
         elif choice == '9':
-            add_user_recipe_menu()
+            add_recipe_menu()
         elif choice == '10':
-            remove_user_recipe_menu()
-        elif choice == '11':
             console.print(
                 '\n[bold cyan]Thanks for using AI Chef! Happy cooking! 👨‍🍳[/bold cyan]\n'
             )

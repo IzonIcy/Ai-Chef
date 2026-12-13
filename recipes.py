@@ -3,56 +3,126 @@ Recipe database with ingredient-based search functionality
 """
 
 import re
+from datetime import UTC, datetime
+from pathlib import Path
 
 from data_dir import get_data_dir
 from json_store import load_json, save_json_atomic
 
+_MY_RECIPES_FILENAME = 'my_recipes.json'
+_TYPED = 'typed'
+_SAVED = 'saved'
 
-def _user_recipes_path():
-    return get_data_dir() / 'user_recipes.json'
+
+def _recipe_key(name):
+    return (name or '').strip().lower()
 
 
-def load_user_recipes():
-    """Load user-defined recipes from the data directory."""
-    path = _user_recipes_path()
-    data = load_json(path, [])
-    if not isinstance(data, list):
+def _tagged(entries, source):
+    """Read a legacy recipe file into entries carrying their source tag."""
+    if not isinstance(entries, list):
         return []
-    return [recipe for recipe in data if isinstance(recipe, dict)]
+    tagged = []
+    for entry in entries:
+        if not isinstance(entry, dict) or not _recipe_key(entry.get('name')):
+            continue
+        tagged_entry = dict(entry)
+        tagged_entry['source'] = source
+        tagged.append(tagged_entry)
+    return tagged
 
 
-def save_user_recipes(recipes):
-    """Persist user-defined recipes to the data directory."""
-    save_json_atomic(_user_recipes_path(), recipes)
+def _deduplicated(entries):
+    """One entry per name, preferring a typed recipe over a starred copy."""
+    ordered = [entry for entry in entries if entry.get('source') == _TYPED]
+    ordered += [entry for entry in entries if entry.get('source') != _TYPED]
+    seen = set()
+    unique = []
+    for entry in ordered:
+        key = _recipe_key(entry.get('name'))
+        if key in seen:
+            continue
+        seen.add(key)
+        unique.append(entry)
+    return unique
 
 
-def add_user_recipe(recipe):
-    """Add a user recipe, rejecting duplicate names. Returns True on success."""
-    name = (recipe.get('name') or '').strip().lower()
-    if not name:
-        raise ValueError('recipe must have a name')
-    for existing in load_user_recipes():
-        if existing.get('name', '').strip().lower() == name:
+class MyRecipes:
+    """The user's recipes, typed in by hand or starred from the library.
+
+    Both kinds live in one list in ``my_recipes.json`` and differ only by
+    their ``source`` field, so listing and removing work the same for both.
+    """
+
+    def __init__(self, filename=None):
+        self.filename = (
+            Path(filename) if filename is not None else get_data_dir() / _MY_RECIPES_FILENAME
+        )
+
+    def get_all(self):
+        """Every recipe, one per name, typed entries first."""
+        return _deduplicated(self._load())
+
+    def typed(self):
+        """Only the hand-typed recipes, for merging with the built-in library."""
+        return [entry for entry in self.get_all() if entry.get('source') == _TYPED]
+
+    def add_typed(self, recipe):
+        """Add a hand-typed recipe. Returns False when the name is taken."""
+        return self._add(recipe, _TYPED)
+
+    def add_saved(self, recipe):
+        """Star a recipe. Returns False when it is already in the collection."""
+        return self._add(recipe, _SAVED)
+
+    def remove(self, name):
+        """Remove an entry by name, whether typed or saved."""
+        key = _recipe_key(name)
+        entries = self.get_all()
+        remaining = [entry for entry in entries if _recipe_key(entry.get('name')) != key]
+        if len(remaining) == len(entries):
             return False
-    recipes = load_user_recipes()
-    recipes.append(recipe)
-    save_user_recipes(recipes)
-    return True
+        save_json_atomic(self.filename, remaining)
+        return True
 
+    def _add(self, recipe, source):
+        key = _recipe_key(recipe.get('name'))
+        if not key:
+            raise ValueError('recipe must have a name')
+        entries = self.get_all()
+        if any(_recipe_key(entry.get('name')) == key for entry in entries):
+            return False
+        entry = dict(recipe)
+        entry['source'] = source
+        if source == _SAVED:
+            entry['saved_at'] = datetime.now(UTC).strftime('%Y-%m-%d %H:%M:%S')
+        entries.append(entry)
+        save_json_atomic(self.filename, entries)
+        return True
 
-def remove_user_recipe(name):
-    """Remove a user recipe by exact name. Returns True if removed."""
-    recipes = load_user_recipes()
-    remaining = [r for r in recipes if r.get('name', '').strip().lower() != name.strip().lower()]
-    if len(remaining) == len(recipes):
-        return False
-    save_user_recipes(remaining)
-    return True
+    def _load(self):
+        if self.filename.exists():
+            data = load_json(self.filename, [])
+            if not isinstance(data, list):
+                return []
+            return [entry for entry in data if isinstance(entry, dict)]
+        return self._migrate()
+
+    def _migrate(self):
+        """Merge the two old stores on first read, leaving them on disk."""
+        data_dir = self.filename.parent
+        typed = _tagged(load_json(data_dir / 'user_recipes.json', []), _TYPED)
+        saved = _tagged(load_json(data_dir / 'saved_recipes.json', []), _SAVED)
+        if not typed and not saved:
+            return []
+        entries = _deduplicated(typed + saved)
+        save_json_atomic(self.filename, entries)
+        return entries
 
 
 def all_recipes():
-    """Built-in recipes plus any user-defined ones."""
-    return RECIPE_DATABASE + load_user_recipes()
+    """Built-in recipes plus the recipes the user typed in."""
+    return RECIPE_DATABASE + MyRecipes().typed()
 
 
 _LEADING_AMOUNT_RE = re.compile(r'^(\d+(?:\.\d+)?)(?:\s*/\s*(\d+))?(?=\s|$)')
