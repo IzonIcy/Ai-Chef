@@ -199,7 +199,7 @@ def find_recipes_menu():
                 if Confirm.ask('Save this recipe to favorites?') and not save_recipe_and_record(
                     recipe
                 ):
-                    console.print('[yellow]Recipe already in favorites.[/yellow]')
+                    console.print('[yellow]Already in your recipes.[/yellow]')
         except ValueError:
             console.print('[red]Invalid selection.[/red]')
 
