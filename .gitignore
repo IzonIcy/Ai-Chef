@@ -45,9 +45,6 @@ Thumbs.db
 # Project specific - user-generated data files
 saved_recipes.json
 meal_plans.json
-cooking_streak.json
-achievements.json
-weekly_challenges.json
 pantry_inventory.json
 
 # OpenCode config (personal tooling, not part of the project)

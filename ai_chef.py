@@ -25,7 +25,6 @@ from ai_generator import (
     suggest_substitutions,
 )
 from data_dir import get_data_dir
-from gamification import GamificationManager
 from meal_planner import MealPlanner, PantryManager, SavedRecipes
 from recipes import (
     RECIPE_DATABASE,
@@ -43,7 +42,6 @@ from recipes import (
 load_dotenv()
 
 console = Console()
-gamification = GamificationManager()
 
 # Untrusted text reaches the console from two directions: model output and
 # whatever the user types. Rich treats "[" in a string as markup, so a recipe
@@ -77,14 +75,8 @@ def parse_optional_int(value):
         return None
 
 
-def save_recipe_and_record(
-    recipe,
-    cuisine=None,
-    cooking_time=None,
-    is_vegetarian=False,
-    is_vegan=False,
-):
-    """Save a recipe to favorites and record it as cooked.
+def save_recipe_and_record(recipe):
+    """Save a recipe to favorites.
 
     Returns True if the recipe was newly saved. Prints nothing when the
     recipe was already saved, so callers can decide how to report that.
@@ -93,14 +85,6 @@ def save_recipe_and_record(
         return False
 
     console.print('[green]✓ Recipe saved![/green]')
-    gamification.record_recipe_cooked(
-        recipe_name=recipe.get('name', 'Unknown'),
-        cuisine=cuisine,
-        cooking_time=cooking_time,
-        is_vegetarian=is_vegetarian,
-        is_vegan=is_vegan,
-    )
-    console.print('[cyan]📈 Gamification updated![/cyan]')
     return True
 
 
@@ -113,87 +97,6 @@ def display_banner():
     ╚═══════════════════════════════════════╝
     """
     console.print(banner, style='bold cyan')
-
-
-def display_gamification_status():
-    """Display current gamification status."""
-    status = gamification.get_gamification_status()
-    streak = status['streak']
-    achievements = status['achievements']
-    challenges = status['challenges']
-
-    # Display streak
-    console.print(f'\n[bold yellow]🔥 Your Streak: {streak["current_streak"]} days[/bold yellow]')
-    console.print(
-        f'[dim]Longest streak: {streak["longest_streak"]} days | '
-        f'Total meals: {streak["total_meals"]}[/dim]'
-    )
-
-    # Display achievements
-    if achievements['unlocked']:
-        console.print(
-            f'\n[bold green]🏆 Achievements Unlocked '
-            f'({len(achievements["unlocked"])}):[/bold green]'
-        )
-        for achievement in achievements['unlocked']:
-            console.print(
-                f'  {achievement["icon"]} {achievement["name"]} - {achievement["description"]}'
-            )
-
-    # Display weekly challenges
-    console.print("\n[bold cyan]🎯 This Week's Challenges:[/bold cyan]")
-    for challenge in challenges:
-        progress = challenge['progress']
-        target = challenge['target']
-        percent = int((min(progress, target) / target) * 100)
-        bar_filled = int(percent / 10)
-        bar = '█' * bar_filled + '░' * (10 - bar_filled)
-
-        status_icon = '✓' if challenge['completed'] else ' '
-        console.print(f'  [{status_icon}] {challenge["name"]}')
-        console.print(f'      [{bar}] {progress}/{target} - {challenge["reward"]}')
-
-
-def display_achievements_menu():
-    """Display achievements and badges."""
-    console.print('\n[bold yellow]🏆 Achievements & Badges[/bold yellow]\n')
-
-    status = gamification.get_gamification_status()
-    achievements = status['achievements']
-    unlocked = achievements['unlocked']
-    locked = achievements['locked']
-
-    # Display unlocked achievements
-    if unlocked:
-        console.print(f'[bold green]Unlocked ({len(unlocked)})[/bold green]\n')
-        table = Table(show_header=True, header_style='bold cyan', box=box.ROUNDED)
-        table.add_column('Icon', style='yellow', width=5)
-        table.add_column('Achievement')
-        table.add_column('Date Unlocked', style='dim')
-
-        for achievement in unlocked:
-            table.add_row(
-                achievement['icon'],
-                f'{achievement["name"]}\n{achievement["description"]}',
-                achievement.get('unlock_date', 'N/A')[:10],
-            )
-        console.print(table)
-
-    # Display locked achievements
-    if locked:
-        console.print(f'\n[bold cyan]Locked ({len(locked)})[/bold cyan]\n')
-        table = Table(show_header=True, header_style='bold cyan', box=box.ROUNDED)
-        table.add_column('Icon', style='dim', width=5)
-        table.add_column('Achievement', style='dim')
-
-        for achievement in locked:
-            table.add_row(
-                achievement['icon'],
-                f'{achievement["name"]}\n{achievement["description"]}',
-            )
-        console.print(table)
-
-    console.print('\n[dim]Keep cooking to unlock more achievements![/dim]')
 
 
 def display_recipe(recipe):
@@ -295,19 +198,10 @@ def find_recipes_menu():
                 display_recipe(recipe)
 
                 # Option to save
-                if Confirm.ask('Save this recipe to favorites?'):
-                    # Record gamification
-                    is_veg = 'vegetarian' in [d.lower() for d in recipe.get('dietary', [])]
-                    is_vegan = 'vegan' in [d.lower() for d in recipe.get('dietary', [])]
-                    newly_saved = save_recipe_and_record(
-                        recipe,
-                        cuisine=recipe.get('cuisine'),
-                        cooking_time=recipe.get('cook_time'),
-                        is_vegetarian=is_veg,
-                        is_vegan=is_vegan,
-                    )
-                    if not newly_saved:
-                        console.print('[yellow]Recipe already in favorites.[/yellow]')
+                if Confirm.ask('Save this recipe to favorites?') and not save_recipe_and_record(
+                    recipe
+                ):
+                    console.print('[yellow]Recipe already in favorites.[/yellow]')
         except ValueError:
             console.print('[red]Invalid selection.[/red]')
 
@@ -389,16 +283,7 @@ def ai_recipe_menu():
 
     # Option to save
     if Confirm.ask('Save this AI-generated recipe?'):
-        # Record gamification
-        is_veg = dietary and 'vegetarian' in dietary.lower()
-        is_vegan = dietary and 'vegan' in dietary.lower()
-        save_recipe_and_record(
-            recipe,
-            cuisine=cuisine,
-            cooking_time=cook_time,
-            is_vegetarian=bool(is_veg),
-            is_vegan=bool(is_vegan),
-        )
+        save_recipe_and_record(recipe)
 
 
 def ai_cooking_tips_menu():
@@ -934,7 +819,7 @@ def remove_user_recipe_menu():
         console.print(f"[green]✓ Removed '{_escape_markup(removed.get('name'))}'.[/green]")
 
 
-def main_menu():  # noqa: C901  # noqa: C901
+def main_menu():  # noqa: C901
     """Display main menu and handle user choices."""
     while True:
         console.print('\n[bold cyan]━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━[/bold cyan]')
@@ -945,32 +830,16 @@ def main_menu():  # noqa: C901  # noqa: C901
         console.print('[cyan]4.[/cyan] 🥫 Pantry manager')
         console.print('[cyan]5.[/cyan] 💾 View saved recipes')
         console.print('[cyan]6.[/cyan] 📖 Browse all recipes')
-        console.print('[cyan]7.[/cyan] 🏆 View achievements')
-        console.print('[cyan]8.[/cyan] 📊 Gamification status')
-        console.print('[cyan]9.[/cyan] 💡 AI cooking tips')
-        console.print('[cyan]10.[/cyan] 🔁 Ingredient substitutions')
-        console.print('[cyan]11.[/cyan] ➕ Add your own recipe')
-        console.print('[cyan]12.[/cyan] 🗑️ Remove a user recipe')
-        console.print('[cyan]13.[/cyan] 🚪 Exit')
+        console.print('[cyan]7.[/cyan] 💡 AI cooking tips')
+        console.print('[cyan]8.[/cyan] 🔁 Ingredient substitutions')
+        console.print('[cyan]9.[/cyan] ➕ Add your own recipe')
+        console.print('[cyan]10.[/cyan] 🗑️ Remove a user recipe')
+        console.print('[cyan]11.[/cyan] 🚪 Exit')
         console.print('[bold cyan]━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━[/bold cyan]')
 
         choice = Prompt.ask(
             '\nSelect an option',
-            choices=[
-                '1',
-                '2',
-                '3',
-                '4',
-                '5',
-                '6',
-                '7',
-                '8',
-                '9',
-                '10',
-                '11',
-                '12',
-                '13',
-            ],
+            choices=['1', '2', '3', '4', '5', '6', '7', '8', '9', '10', '11'],
         )
 
         if choice == '1':
@@ -986,18 +855,14 @@ def main_menu():  # noqa: C901  # noqa: C901
         elif choice == '6':
             browse_all_recipes()
         elif choice == '7':
-            display_achievements_menu()
-        elif choice == '8':
-            display_gamification_status()
-        elif choice == '9':
             ai_cooking_tips_menu()
-        elif choice == '10':
+        elif choice == '8':
             ingredient_substitutions_menu()
-        elif choice == '11':
+        elif choice == '9':
             add_user_recipe_menu()
-        elif choice == '12':
+        elif choice == '10':
             remove_user_recipe_menu()
-        elif choice == '13':
+        elif choice == '11':
             console.print(
                 '\n[bold cyan]Thanks for using AI Chef! Happy cooking! 👨‍🍳[/bold cyan]\n'
             )

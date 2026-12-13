@@ -2,7 +2,6 @@
 
 import json
 
-from gamification import AchievementTracker, CookingStreak, WeeklyChallenges
 from meal_planner import MealPlanner, PantryManager, SavedRecipes
 
 
@@ -14,13 +13,6 @@ def test_data_dir_env_override_used_by_all_classes(tmp_path, monkeypatch):
     monkeypatch.setenv('AI_CHEF_DATA_DIR', str(tmp_path / 'ai-chef'))
 
     # Trigger a write through each class so every default file is created.
-    streak = CookingStreak()
-    streak.data['current_streak'] = 3
-    streak.save_streak()
-
-    AchievementTracker().save_achievements()
-    WeeklyChallenges().save_challenges()
-
     planner = MealPlanner()
     planner.meal_plan['2026-01-05'] = {'Monday': {}}
     planner.save_meal_plan()
@@ -29,18 +21,11 @@ def test_data_dir_env_override_used_by_all_classes(tmp_path, monkeypatch):
     SavedRecipes().save_to_file()
 
     for name in (
-        'cooking_streak.json',
-        'achievements.json',
-        'weekly_challenges.json',
         'meal_plans.json',
         'pantry_inventory.json',
         'saved_recipes.json',
     ):
         assert _expected_file(tmp_path, name).exists(), f'missing {name}'
-
-    reloaded = CookingStreak()
-    assert reloaded.filename == streak.filename
-    assert reloaded.data['current_streak'] == 3
 
 
 def test_explicit_filename_still_wins(tmp_path, monkeypatch):

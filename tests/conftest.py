@@ -1,9 +1,8 @@
 """Shared fixtures for AI Chef tests.
 
-meal_planner.py and gamification.py both key state off
-``datetime.now(timezone.utc)``. To keep tests deterministic we patch each
-module's ``datetime`` name with a :class:`Clock` whose "now" is a fixed
-timestamp that tests can advance explicitly.
+meal_planner.py keys state off ``datetime.now(timezone.utc)``. To keep tests
+deterministic we patch the module's ``datetime`` name with a :class:`Clock`
+whose "now" is a fixed timestamp that tests can advance explicitly.
 """
 
 import datetime as _real_datetime
@@ -11,7 +10,6 @@ from datetime import datetime, timedelta
 
 import pytest
 
-import gamification
 import meal_planner
 
 # A fixed Monday; avoids weekend/midnight edge cases and keeps week_start
@@ -60,8 +58,7 @@ def hermetic_data_dir(tmp_path, monkeypatch):
 
 @pytest.fixture
 def clock(monkeypatch):
-    """Freeze datetime for meal_planner and gamification at a fixed Monday."""
+    """Freeze datetime for meal_planner at a fixed Monday."""
     frozen = Clock()
     monkeypatch.setattr(meal_planner, 'datetime', frozen)
-    monkeypatch.setattr(gamification, 'datetime', frozen)
     return frozen

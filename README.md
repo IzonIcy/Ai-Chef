@@ -12,7 +12,7 @@ git clone https://github.com/IzonIcy/Ai-Chef.git && cd Ai-Chef && pip install -e
 
 ![A terminal running Ai-Chef with option 1 chosen and "chicken, rice, broccoli" entered, showing a match table of the recipes those ingredients reach and what each recipe still needs](docs/images/demo.png)
 
-That table is option 1 on the non-AI path. The finder, search, pantry, planner, exports, scaling, and gamification all run from local files, with no key and no network.
+That table is option 1 on the non-AI path. The finder, search, pantry, planner, exports, and scaling all run from local files, with no key and no network.
 
 ## What it does
 
@@ -21,7 +21,6 @@ That table is option 1 on the non-AI path. The finder, search, pantry, planner, 
 - Filters by cook time, difficulty, dietary need, and cuisine.
 - Plans a week of meals, then generates a grocery list from it and exports to CSV or Markdown.
 - Tracks pantry stock with quantities and expiry dates, and ranks recipes by what is about to go bad.
-- Keeps cooking streaks, achievements, and weekly challenges.
 - Scales a recipe up or down, quantities included.
 - Generates a custom recipe from a description, gives cooking tips, and suggests substitutions when an OpenAI key is set.
 - Reads the ingredients out of a photo of a fridge shelf or a counter, given a vision model.
@@ -55,7 +54,7 @@ python ai_chef.py
 
 ### Optional AI features
 
-Every feature works without an API key. The recipe finder, meal planner, grocery export, scaling, and gamification are entirely local. The three AI-backed features (custom recipe generation, cooking tips, and ingredient substitutions) tell you they need a key and return to the menu, rather than failing somewhere in the middle. That is deliberate, so the app is useful without paying for anything.
+Every feature works without an API key. The recipe finder, meal planner, grocery export, and scaling are entirely local. The three AI-backed features (custom recipe generation, cooking tips, and ingredient substitutions) tell you they need a key and return to the menu, rather than failing somewhere in the middle. That is deliberate, so the app is useful without paying for anything.
 
 To enable them, copy the example env file and fill in your key:
 
@@ -105,7 +104,7 @@ Pass the key in with `-e OPENAI_API_KEY=sk-...` if you want the AI path. Your re
 
 ## How it is built
 
-Seven modules, flat and deliberately shallow. No framework, no ORM.
+Six modules, flat and deliberately shallow. No framework, no ORM.
 
 | Module            | Responsibility                                                              |
 | ----------------- | --------------------------------------------------------------------------- |
@@ -113,7 +112,6 @@ Seven modules, flat and deliberately shallow. No framework, no ORM.
 | `ai_generator.py` | OpenAI calls + response parsing (JSON, with a text fallback).               |
 | `recipes.py`      | Recipe data model, ingredient matching, text search, portion scaling.       |
 | `meal_planner.py` | Weekly plans, grocery list generation, CSV/Markdown export, pantry, saved.  |
-| `gamification.py` | Streaks, achievements, weekly challenges.                                   |
 | `json_store.py`   | Atomic JSON read/write. All persistence funnels through here.               |
 | `data_dir.py`     | Resolves the per-user data directory.                                       |
 

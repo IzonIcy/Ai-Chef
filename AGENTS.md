@@ -16,7 +16,7 @@ toolchain if you use [mise](https://mise.jdx.dev).
 
 ## Architecture
 
-Seven modules, flat and deliberately shallow. No framework, no ORM.
+Six modules, flat and deliberately shallow. No framework, no ORM.
 
 | Module            | Responsibility                                                             |
 | ----------------- | -------------------------------------------------------------------------- |
@@ -24,7 +24,6 @@ Seven modules, flat and deliberately shallow. No framework, no ORM.
 | `ai_generator.py` | OpenAI calls + response parsing (JSON, with a text fallback).              |
 | `recipes.py`      | Recipe data model, ingredient matching, text search, portion scaling.      |
 | `meal_planner.py` | Weekly plans, grocery list generation, CSV/Markdown export.                |
-| `gamification.py` | Streaks, achievements, weekly challenges.                                  |
 | `json_store.py`   | Atomic JSON read/write. All persistence funnels through here.              |
 | `data_dir.py`     | Resolves the per-user data directory (XDG on Linux, App Support on macOS). |
 
