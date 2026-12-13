@@ -1,10 +1,10 @@
 """Shared JSON persistence helpers.
 
 Every manager class used to hand-roll the same open/json.load/json.dump
-pattern, and writes went straight to the live file — a crash mid-write could
-corrupt saved streaks, plans, or recipes. One implementation on purpose:
-atomic writes (temp file + os.replace) and consistent error handling live
-here now.
+pattern, and writes went straight to the live file, so a crash mid-write could
+corrupt the saved recipes, the meal plans, or the pantry. One implementation on
+purpose: atomic writes (temp file + os.replace) and consistent error handling
+live here now.
 """
 
 import json
