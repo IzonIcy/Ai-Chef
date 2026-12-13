@@ -31,7 +31,7 @@ ChatGPT will answer almost anything you ask it, including a substitution you did
 
 ## What it does not do yet
 
-- Ingredient matching is exact. Recipes store bare names like `chicken`, so typing `chicken breast` finds nothing, even though `chicken` is in the pantry. The finder compares strings, not food.
+- Ingredient matching folds cut words, plurals, and a small synonym table, so `chicken breast` finds `chicken`. It is not a food ontology: two genuinely different names for the same ingredient can still miss, and staples like salt and oil never make a match on their own.
 - The three AI features need `OPENAI_API_KEY`. Without it, recipe generation, cooking tips, and substitutions say so and return to the menu instead of failing mid-run.
 - There is no web or mobile version. Every screen is a Rich prompt in a terminal.
 - A grocery list exports to `.csv` and `.md` files in the data directory. There is no calendar sync and no shopping app integration.
@@ -104,12 +104,13 @@ Pass the key in with `-e OPENAI_API_KEY=sk-...` if you want the AI path. Your re
 
 ## How it is built
 
-Six modules, flat and deliberately shallow. No framework, no ORM.
+Seven modules, flat and deliberately shallow. No framework, no ORM.
 
 | Module            | Responsibility                                                              |
 | ----------------- | --------------------------------------------------------------------------- |
 | `ai_chef.py`      | Entry point. Rich TUI, menu dispatch, user prompts.                         |
 | `ai_generator.py` | OpenAI calls + response parsing (JSON, with a text fallback).               |
+| `ingredients.py`  | Ingredient name normalization and the staple set used by the matcher.       |
 | `recipes.py`      | Recipe data model, my recipes store, matching, search, scaling; library in `recipes.json`. |
 | `meal_planner.py` | Weekly plans, grocery list generation, CSV/Markdown export, and pantry.      |
 | `json_store.py`   | Atomic JSON read/write. All persistence funnels through here.               |

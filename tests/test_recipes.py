@@ -23,8 +23,8 @@ def test_find_returns_recipes_sharing_at_least_one_ingredient():
 
 
 def test_find_sorts_by_match_percentage_descending():
-    # "broccoli" appears in 4 recipes with different pool sizes:
-    # Stir-Fry (6 ingredients) and Salmon (6) beat One-Pan (7) and Pasta (7)
+    # "broccoli" appears in 4 recipes. The Stir-Fry, One-Pan, and Salmon dishes
+    # each cover one of four non-staples; Pasta Primavera covers one of five.
     results = find_recipes_by_ingredients(['broccoli'])
 
     order = [r['recipe']['name'] for r in results]
@@ -64,7 +64,7 @@ def test_find_ignores_case_and_whitespace_in_ingredients():
 
 
 def test_find_result_contains_expected_metadata_keys():
-    results = find_recipes_by_ingredients(['garlic'])
+    results = find_recipes_by_ingredients(['chicken'])
 
     assert set(results[0].keys()) == {
         'recipe',
@@ -73,6 +73,25 @@ def test_find_result_contains_expected_metadata_keys():
         'match_percentage',
         'missing_ingredients',
     }
+
+
+def test_chicken_rice_broccoli_ranks_the_one_pan_dish_first():
+    results = find_recipes_by_ingredients(['chicken', 'rice', 'broccoli'])
+
+    assert results[0]['recipe']['name'] == 'One-Pan Chicken Broccoli Rice'
+    assert 'Salmon with Roasted Vegetables' not in {r['recipe']['name'] for r in results}
+
+
+def test_a_cut_word_does_not_change_the_match():
+    plain = find_recipes_by_ingredients(['chicken', 'rice', 'broccoli'])
+    with_cut_word = find_recipes_by_ingredients(['chicken breast', 'rice', 'broccoli'])
+
+    assert with_cut_word[0]['recipe']['name'] == plain[0]['recipe']['name']
+    assert with_cut_word[0]['match_percentage'] == plain[0]['match_percentage']
+
+
+def test_staples_alone_return_nothing():
+    assert find_recipes_by_ingredients(['salt', 'oil']) == []
 
 
 # ---------------------------------------------------------------------------

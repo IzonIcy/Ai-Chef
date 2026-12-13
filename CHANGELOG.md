@@ -29,6 +29,12 @@ versioning follows [SemVer](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- Ingredient matching now normalizes both sides before comparing. Plurals,
+  cut and preparation words (`breast`, `ground`, `diced`, `fillets`), and a
+  small synonym table fold `chicken breast` into `chicken`, so it finds the
+  same recipes. Staples such as salt, oil, and garlic never make a match on
+  their own, recipes are ranked by non-staple coverage, and a query of three or
+  more ingredients drops recipes that share only one of them.
 - Scaling a recipe down to a single unit rendered "1 cups broccoli". Known
   plural units are now singularised when the count is exactly one, using an
   explicit map rather than a "drop the trailing s" rule.

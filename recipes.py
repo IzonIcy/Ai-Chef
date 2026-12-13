@@ -8,6 +8,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from data_dir import get_data_dir
+from ingredients import STAPLES, normalize_ingredient
 from json_store import load_json, save_json_atomic
 
 _RECIPE_DATA_PATH = Path(__file__).with_name('recipes.json')
@@ -243,36 +244,55 @@ def scale_recipe(recipe, factor):
 
 
 def find_recipes_by_ingredients(available_ingredients):
-    """
-    Find recipes that can be made with the available ingredients.
+    """Find recipes that can be made with the available ingredients.
+
+    Ingredient names are normalized on both sides, so "chicken breast" finds
+    a recipe that lists "chicken". Recipes are ranked by how much of their
+    non-staple ingredients the query covers. Staples never make a match on
+    their own, and a query of three or more non-staples drops recipes that
+    share only one of them.
 
     Args:
         available_ingredients (list): List of ingredient names
 
     Returns:
-        list: Recipes sorted by number of matching ingredients
+        list: Recipes sorted by non-staple coverage, then match count
     """
-    available_set = {ingredient.lower().strip() for ingredient in available_ingredients}
+    available = {normalize_ingredient(ingredient) for ingredient in available_ingredients}
+    available.discard('')
+    available_non_staples = available - STAPLES
+    strict = len(available_non_staples) >= 3
+
     matches = []
-
     for recipe in all_recipes():
-        recipe_ingredients = {ingredient.lower() for ingredient in recipe['ingredients']}
-        matching = recipe_ingredients.intersection(available_set)
-        missing = recipe_ingredients - available_set
+        names = {
+            ingredient: normalize_ingredient(ingredient)
+            for ingredient in recipe.get('ingredients', [])
+        }
+        recipe_ingredients = set(names.values())
+        matching = recipe_ingredients & available
+        matching_non_staples = matching - STAPLES
 
-        if matching:  # At least one ingredient matches
-            match_percentage = len(matching) / len(recipe_ingredients)
-            matches.append(
-                {
-                    'recipe': recipe,
-                    'matching_count': len(matching),
-                    'missing_count': len(missing),
-                    'match_percentage': match_percentage,
-                    'missing_ingredients': list(missing),
-                }
-            )
+        if not matching_non_staples:
+            continue
+        if strict and len(matching_non_staples) < 2:
+            continue
 
-    # Sort by match percentage, then by number of matching ingredients
+        missing = recipe_ingredients - available
+        recipe_non_staples = recipe_ingredients - STAPLES
+        matches.append(
+            {
+                'recipe': recipe,
+                'matching_count': len(matching),
+                'missing_count': len(missing),
+                'match_percentage': len(matching_non_staples) / len(recipe_non_staples),
+                'missing_ingredients': sorted(
+                    name for name, normalized in names.items() if normalized in missing
+                ),
+            }
+        )
+
+    # Sort by non-staple coverage, then by number of matching ingredients
     matches.sort(key=lambda x: (x['match_percentage'], x['matching_count']), reverse=True)
     return matches
 

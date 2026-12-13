@@ -16,12 +16,13 @@ toolchain if you use [mise](https://mise.jdx.dev).
 
 ## Architecture
 
-Six modules, flat and deliberately shallow. No framework, no ORM.
+Seven modules, flat and deliberately shallow. No framework, no ORM.
 
 | Module            | Responsibility                                                             |
 | ----------------- | -------------------------------------------------------------------------- |
 | `ai_chef.py`      | Entry point. Rich TUI, menu dispatch, user prompts.                        |
 | `ai_generator.py` | OpenAI calls + response parsing (JSON, with a text fallback).              |
+| `ingredients.py`  | Ingredient name normalization and the staple set used by the matcher.      |
 | `recipes.py`      | Recipe data model, my recipes store, matching, search, scaling; library in `recipes.json`. |
 | `meal_planner.py` | Weekly plans, grocery list generation, CSV/Markdown export.                |
 | `json_store.py`   | Atomic JSON read/write. All persistence funnels through here.              |
@@ -96,8 +97,9 @@ Two things to get right, both enforced by `tests/test_recipe_library.py` and
 
 - **`ingredients` are bare lowercase names with no quantities** — "chicken", not
   "1.5 lbs chicken". `find_recipes_by_ingredients` and the grocery categoriser
-  match on these strings exactly, so a quantity in here silently breaks
-  matching.
+  match on these strings, so a quantity in here silently breaks matching.
+  Matching now folds cut words, plurals, and a small synonym table, and never
+  counts staples (salt, oil, garlic, and friends) as a match on their own.
 - **Quantities live in the `amounts` sidecar**, a dict mapping each ingredient
   name to a quantity string ("1.5 lbs"). `scale_recipe` scales that and renders
   "3 lbs chicken" for display. Every ingredient needs an entry, and each

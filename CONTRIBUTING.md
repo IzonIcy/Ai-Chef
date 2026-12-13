@@ -1,6 +1,6 @@
 # Contributing
 
-Thanks for looking at Ai-Chef. It's a small, deliberately simple project — six
+Thanks for looking at Ai-Chef. It's a small, deliberately simple project — seven
 flat modules and no framework — so contributions should stay in that spirit.
 
 ## Getting set up
