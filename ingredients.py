@@ -82,8 +82,14 @@ def _singularize(word):
 
 
 def normalize_ingredient(name):
-    """Lowercase, trim, drop cut words, singularize, and map synonyms."""
+    """Lowercase, trim, drop cut words, singularize, and map synonyms.
+
+    A cut word is dropped only when something else is left, so ``steak`` stays
+    ``steak`` rather than emptying a name that the matcher then discards.
+    """
     words = [_singularize(word) for word in str(name).lower().split()]
-    words = [word for word in words if word and word not in _CUT_WORDS]
-    normalized = ' '.join(words)
+    kept = [word for word in words if word and word not in _CUT_WORDS]
+    if not kept:
+        kept = [word for word in words if word]
+    normalized = ' '.join(kept)
     return _SYNONYMS.get(normalized, normalized)

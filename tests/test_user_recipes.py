@@ -168,3 +168,15 @@ def test_missing_my_recipes_file_does_not_overwrite_an_existing_one(data_dir):
     _write(data_dir / 'saved_recipes.json', [{'name': 'Beef Tacos'}])
 
     assert [entry['name'] for entry in MyRecipes().get_all()] == ['My Secret Chili']
+
+
+def test_a_recipe_whose_only_ingredient_is_a_cut_word_can_be_found(data_dir):
+    # "steak" is a cut word, so the name used to normalise to "" and the
+    # matcher dropped it before comparing anything.
+    recipe = _sample('Steak Night')
+    recipe['ingredients'] = ['steak']
+    assert MyRecipes().add_typed(recipe)
+
+    matches = recipes.find_recipes_by_ingredients(['steak'])
+    names = [match['recipe']['name'] for match in matches]
+    assert 'Steak Night' in names
