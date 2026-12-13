@@ -7,6 +7,9 @@ versioning follows [SemVer](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+Breaking for anyone who used streaks or achievements: gamification is removed.
+The next release is 2.0.0.
+
 ### Added
 
 - `OPENAI_BASE_URL` points every AI call at any OpenAI-compatible endpoint, so a local Ollama server works without a key.
