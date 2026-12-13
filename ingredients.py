@@ -56,12 +56,27 @@ _SYNONYMS = {
 }
 
 
+_IRREGULAR_PLURALS = {
+    'brownies': 'brownie',
+    'calories': 'calorie',
+    'cookies': 'cookie',
+    'smoothies': 'smoothie',
+    'veggies': 'veggie',
+}
+
+_UNCOUNTABLE = frozenset({'asparagus', 'citrus', 'couscous', 'hummus', 'molasses', 'swiss'})
+
+
 def _singularize(word):
+    if word in _IRREGULAR_PLURALS:
+        return _IRREGULAR_PLURALS[word]
+    if word in _UNCOUNTABLE:
+        return word
     if len(word) > 4 and word.endswith('ies'):
         return f'{word[:-3]}y'
     if len(word) > 4 and word.endswith('oes'):
         return word[:-2]
-    if len(word) > 3 and word.endswith('s') and not word.endswith('ss'):
+    if len(word) > 3 and word.endswith('s') and not word.endswith(('ss', 'us', 'is')):
         return word[:-1]
     return word
 

@@ -4,6 +4,7 @@ Recipe database with ingredient-based search functionality
 
 import json
 import re
+from contextlib import suppress
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -135,7 +136,10 @@ class MyRecipes:
         if not typed and not saved:
             return []
         entries = _deduplicated(typed + saved)
-        save_json_atomic(self.filename, entries)
+        # A read-only data dir should still let the user browse. The merge
+        # runs again next start and nothing is lost in the meantime.
+        with suppress(OSError):
+            save_json_atomic(self.filename, entries)
         return entries
 
 
