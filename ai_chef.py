@@ -791,51 +791,41 @@ def add_recipe_menu():
         console.print(f"[yellow]A recipe named '{_escape_markup(name)}' already exists.[/yellow]")
 
 
-def main_menu():  # noqa: C901
+_MENU_ITEMS = [
+    ('🔍 Find recipes by ingredients', find_recipes_menu),
+    ('🤖 Generate custom recipe with AI', ai_recipe_menu),
+    ('📅 Meal planning', meal_planning_menu),
+    ('🥫 Pantry manager', pantry_menu),
+    ('📚 My recipes', my_recipes_menu),
+    ('📖 Browse all recipes', browse_all_recipes),
+    ('💡 AI cooking tips', ai_cooking_tips_menu),
+    ('🔁 Ingredient substitutions', ingredient_substitutions_menu),
+    ('➕ Add a recipe', add_recipe_menu),
+    ('🚪 Exit', None),
+]
+
+
+def main_menu():
     """Display main menu and handle user choices."""
     while True:
         console.print('\n[bold cyan]━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━[/bold cyan]')
         console.print('[bold]What would you like to do?[/bold]\n')
-        console.print('[cyan]1.[/cyan] 🔍 Find recipes by ingredients')
-        console.print('[cyan]2.[/cyan] 🤖 Generate custom recipe with AI')
-        console.print('[cyan]3.[/cyan] 📅 Meal planning')
-        console.print('[cyan]4.[/cyan] 🥫 Pantry manager')
-        console.print('[cyan]5.[/cyan] 📚 My recipes')
-        console.print('[cyan]6.[/cyan] 📖 Browse all recipes')
-        console.print('[cyan]7.[/cyan] 💡 AI cooking tips')
-        console.print('[cyan]8.[/cyan] 🔁 Ingredient substitutions')
-        console.print('[cyan]9.[/cyan] ➕ Add a recipe')
-        console.print('[cyan]10.[/cyan] 🚪 Exit')
+        for number, (label, _) in enumerate(_MENU_ITEMS, 1):
+            console.print(f'[cyan]{number}.[/cyan] {label}')
         console.print('[bold cyan]━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━[/bold cyan]')
 
         choice = Prompt.ask(
             '\nSelect an option',
-            choices=['1', '2', '3', '4', '5', '6', '7', '8', '9', '10'],
+            choices=[str(number) for number in range(1, len(_MENU_ITEMS) + 1)],
         )
 
-        if choice == '1':
-            find_recipes_menu()
-        elif choice == '2':
-            ai_recipe_menu()
-        elif choice == '3':
-            meal_planning_menu()
-        elif choice == '4':
-            pantry_menu()
-        elif choice == '5':
-            my_recipes_menu()
-        elif choice == '6':
-            browse_all_recipes()
-        elif choice == '7':
-            ai_cooking_tips_menu()
-        elif choice == '8':
-            ingredient_substitutions_menu()
-        elif choice == '9':
-            add_recipe_menu()
-        elif choice == '10':
+        handler = _MENU_ITEMS[int(choice) - 1][1]
+        if handler is None:
             console.print(
                 '\n[bold cyan]Thanks for using AI Chef! Happy cooking! 👨‍🍳[/bold cyan]\n'
             )
             break
+        handler()
 
 
 def parse_args(argv=None):
