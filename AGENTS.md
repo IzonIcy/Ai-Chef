@@ -22,7 +22,7 @@ Six modules, flat and deliberately shallow. No framework, no ORM.
 | ----------------- | -------------------------------------------------------------------------- |
 | `ai_chef.py`      | Entry point. Rich TUI, menu dispatch, user prompts.                        |
 | `ai_generator.py` | OpenAI calls + response parsing (JSON, with a text fallback).              |
-| `recipes.py`      | Recipe data model, my recipes store, matching, search, portion scaling.     |
+| `recipes.py`      | Recipe data model, my recipes store, matching, search, scaling; library in `recipes.json`. |
 | `meal_planner.py` | Weekly plans, grocery list generation, CSV/Markdown export.                |
 | `json_store.py`   | Atomic JSON read/write. All persistence funnels through here.              |
 | `data_dir.py`     | Resolves the per-user data directory (XDG on Linux, App Support on macOS). |
@@ -84,12 +84,12 @@ If you add a module, add it to both `[tool.mypy] files` and
 
 ## Adding a recipe
 
-Built-in recipes live in `RECIPE_DATABASE` in `recipes.py`. A recipe you type in
-and one you star both go to `my_recipes.json` through `MyRecipes`, tagged
-`typed` or `saved`. Only typed entries are merged into the built-in library at
-read time, so starring a built-in never duplicates it. On first read the old
-`user_recipes.json` and `saved_recipes.json` are merged into the new file and
-left on disk.
+Built-in recipes live in `recipes.json` next to `recipes.py` and load into
+`RECIPE_DATABASE` at import. A recipe you type in and one you star both go to
+`my_recipes.json` through `MyRecipes`, tagged `typed` or `saved`. Only typed
+entries are merged into the built-in library at read time, so starring a
+built-in never duplicates it. On first read the old `user_recipes.json` and
+`saved_recipes.json` are merged into the new file and left on disk.
 
 Two things to get right, both enforced by `tests/test_recipe_library.py` and
 `tests/test_scaling_amounts.py`:

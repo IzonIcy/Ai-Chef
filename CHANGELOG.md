@@ -24,6 +24,8 @@ versioning follows [SemVer](https://semver.org/spec/v2.0.0.html).
   `user_recipes.json` and `saved_recipes.json` are merged into it on first read
   and left on disk. One "My recipes" menu lists and removes both, and "Add a
   recipe" stays its own menu.
+- The built-in recipe library moved out of `recipes.py` into `recipes.json`,
+  loaded once at import. The file ships with the package and the Docker image.
 
 ### Fixed
 

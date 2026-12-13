@@ -110,12 +110,12 @@ Six modules, flat and deliberately shallow. No framework, no ORM.
 | ----------------- | --------------------------------------------------------------------------- |
 | `ai_chef.py`      | Entry point. Rich TUI, menu dispatch, user prompts.                         |
 | `ai_generator.py` | OpenAI calls + response parsing (JSON, with a text fallback).               |
-| `recipes.py`      | Recipe data model, my recipes store, matching, search, portion scaling.      |
+| `recipes.py`      | Recipe data model, my recipes store, matching, search, scaling; library in `recipes.json`. |
 | `meal_planner.py` | Weekly plans, grocery list generation, CSV/Markdown export, and pantry.      |
 | `json_store.py`   | Atomic JSON read/write. All persistence funnels through here.               |
 | `data_dir.py`     | Resolves the per-user data directory.                                       |
 
-Python 3.12+, the OpenAI SDK, and Rich for the terminal UI. Built-in recipes live in code. Your recipes, plans, and pantry live in `~/.local/share/ai-chef`, or under `$XDG_DATA_HOME/ai-chef` when that is set, or wherever `AI_CHEF_DATA_DIR` points. Recipes you type and recipes you star share one `my_recipes.json`; the old `user_recipes.json` and `saved_recipes.json` are merged into it on first read and left on disk. SQLite felt like overkill for a JSON file you can edit by hand, so `json_store` writes to a temp file and renames, and a crash mid-write cannot corrupt state.
+Python 3.12+, the OpenAI SDK, and Rich for the terminal UI. Built-in recipes live in `recipes.json`. Your recipes, plans, and pantry live in `~/.local/share/ai-chef`, or under `$XDG_DATA_HOME/ai-chef` when that is set, or wherever `AI_CHEF_DATA_DIR` points. Recipes you type and recipes you star share one `my_recipes.json`; the old `user_recipes.json` and `saved_recipes.json` are merged into it on first read and left on disk. SQLite felt like overkill for a JSON file you can edit by hand, so `json_store` writes to a temp file and renames, and a crash mid-write cannot corrupt state.
 
 Two conventions hold the rest together. The AI path is optional, and a refactor that breaks the non-AI path is a regression. Model output is untrusted, so `ai_generator` falls back to line-prefix parsing and both paths normalise through the same function.
 
