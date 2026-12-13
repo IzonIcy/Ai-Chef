@@ -12,7 +12,7 @@ git clone https://github.com/IzonIcy/Ai-Chef.git && cd Ai-Chef && pip install -e
 
 ![A terminal running Ai-Chef with option 1 chosen and "chicken, rice, broccoli" entered, showing a match table of the recipes those ingredients reach and what each recipe still needs](docs/images/demo.png)
 
-That table is option 1 on the non-AI path. The finder, search, pantry, planner, exports, scaling, and gamification all run from local files, with no key and no network.
+That table is option 1 on the non-AI path. The finder, search, pantry, planner, exports, and scaling all run from local files, with no key and no network.
 
 ## What it does
 
@@ -21,7 +21,6 @@ That table is option 1 on the non-AI path. The finder, search, pantry, planner, 
 - Filters by cook time, difficulty, dietary need, and cuisine.
 - Plans a week of meals, then generates a grocery list from it and exports to CSV or Markdown.
 - Tracks pantry stock with quantities and expiry dates, and ranks recipes by what is about to go bad.
-- Keeps cooking streaks, achievements, and weekly challenges.
 - Scales a recipe up or down, quantities included.
 - Generates a custom recipe from a description, gives cooking tips, and suggests substitutions when an OpenAI key is set.
 - Reads the ingredients out of a photo of a fridge shelf or a counter, given a vision model.
@@ -32,7 +31,7 @@ ChatGPT will answer almost anything you ask it, including a substitution you did
 
 ## What it does not do yet
 
-- Ingredient matching is exact. Recipes store bare names like `chicken`, so typing `chicken breast` finds nothing, even though `chicken` is in the pantry. The finder compares strings, not food.
+- Ingredient matching folds cut words, plurals, and a small synonym table, so `chicken breast` finds `chicken`. It is not a food ontology: two genuinely different names for the same ingredient can still miss, and staples like salt and oil never make a match on their own.
 - The three AI features need `OPENAI_API_KEY`. Without it, recipe generation, cooking tips, and substitutions say so and return to the menu instead of failing mid-run.
 - There is no web or mobile version. Every screen is a Rich prompt in a terminal.
 - A grocery list exports to `.csv` and `.md` files in the data directory. There is no calendar sync and no shopping app integration.
@@ -55,7 +54,7 @@ python ai_chef.py
 
 ### Optional AI features
 
-Every feature works without an API key. The recipe finder, meal planner, grocery export, scaling, and gamification are entirely local. The three AI-backed features (custom recipe generation, cooking tips, and ingredient substitutions) tell you they need a key and return to the menu, rather than failing somewhere in the middle. That is deliberate, so the app is useful without paying for anything.
+Every feature works without an API key. The recipe finder, meal planner, grocery export, and scaling are entirely local. The three AI-backed features (custom recipe generation, cooking tips, and ingredient substitutions) tell you they need a key and return to the menu, rather than failing somewhere in the middle. That is deliberate, so the app is useful without paying for anything.
 
 To enable them, copy the example env file and fill in your key:
 
@@ -111,13 +110,13 @@ Seven modules, flat and deliberately shallow. No framework, no ORM.
 | ----------------- | --------------------------------------------------------------------------- |
 | `ai_chef.py`      | Entry point. Rich TUI, menu dispatch, user prompts.                         |
 | `ai_generator.py` | OpenAI calls + response parsing (JSON, with a text fallback).               |
-| `recipes.py`      | Recipe data model, ingredient matching, text search, portion scaling.       |
-| `meal_planner.py` | Weekly plans, grocery list generation, CSV/Markdown export, pantry, saved.  |
-| `gamification.py` | Streaks, achievements, weekly challenges.                                   |
+| `ingredients.py`  | Ingredient name normalization and the staple set used by the matcher.       |
+| `recipes.py`      | Recipe data model, my recipes store, matching, search, scaling; library in `recipes.json`. |
+| `meal_planner.py` | Weekly plans, grocery list generation, CSV/Markdown export, and pantry.      |
 | `json_store.py`   | Atomic JSON read/write. All persistence funnels through here.               |
 | `data_dir.py`     | Resolves the per-user data directory.                                       |
 
-Python 3.12+, the OpenAI SDK, and Rich for the terminal UI. Built-in recipes live in code. Your own recipes, plans, pantry, and streaks live in `~/.local/share/ai-chef`, or under `$XDG_DATA_HOME/ai-chef` when that is set, or wherever `AI_CHEF_DATA_DIR` points. SQLite felt like overkill for a JSON file you can edit by hand, so `json_store` writes to a temp file and renames, and a crash mid-write cannot corrupt state.
+Python 3.12+, the OpenAI SDK, and Rich for the terminal UI. Built-in recipes live in `recipes.json`. Your recipes, plans, and pantry live in `~/.local/share/ai-chef`, or under `$XDG_DATA_HOME/ai-chef` when that is set, or wherever `AI_CHEF_DATA_DIR` points. Recipes you type and recipes you star share one `my_recipes.json`; the old `user_recipes.json` and `saved_recipes.json` are merged into it on first read and left on disk. SQLite felt like overkill for a JSON file you can edit by hand, so `json_store` writes to a temp file and renames, and a crash mid-write cannot corrupt state.
 
 Two conventions hold the rest together. The AI path is optional, and a refactor that breaks the non-AI path is a regression. Model output is untrusted, so `ai_generator` falls back to line-prefix parsing and both paths normalise through the same function.
 

@@ -1,0 +1,74 @@
+"""Normalize ingredient names so the matcher compares food, not strings.
+
+Recipes store bare lowercase names, but people type "chicken breast" and
+recipes say "ground beef". This module folds plurals, cut and preparation
+words, and a small synonym table into one canonical name. The grocery list
+keeps its own simpler normalization; this one exists for matching.
+"""
+
+STAPLES = frozenset(
+    {
+        'salt',
+        'pepper',
+        'oil',
+        'butter',
+        'garlic',
+        'onion',
+        'water',
+        'broth',
+        'stock',
+        'sugar',
+        'flour',
+    }
+)
+
+_CUT_WORDS = frozenset(
+    {
+        'breast',
+        'thigh',
+        'ground',
+        'fresh',
+        'frozen',
+        'raw',
+        'boneless',
+        'skinless',
+        'diced',
+        'chopped',
+        'minced',
+        'fillet',
+        'steak',
+        'strip',
+        'wing',
+        'leg',
+    }
+)
+
+_SYNONYMS = {
+    'chicken broth': 'broth',
+    'beef broth': 'broth',
+    'vegetable broth': 'broth',
+    'olive oil': 'oil',
+    'greek yogurt': 'yogurt',
+    'green onion': 'onion',
+    'scallion': 'onion',
+    'courgette': 'zucchini',
+    'aubergine': 'eggplant',
+}
+
+
+def _singularize(word):
+    if len(word) > 4 and word.endswith('ies'):
+        return f'{word[:-3]}y'
+    if len(word) > 4 and word.endswith('oes'):
+        return word[:-2]
+    if len(word) > 3 and word.endswith('s') and not word.endswith('ss'):
+        return word[:-1]
+    return word
+
+
+def normalize_ingredient(name):
+    """Lowercase, trim, drop cut words, singularize, and map synonyms."""
+    words = [_singularize(word) for word in str(name).lower().split()]
+    words = [word for word in words if word and word not in _CUT_WORDS]
+    normalized = ' '.join(words)
+    return _SYNONYMS.get(normalized, normalized)

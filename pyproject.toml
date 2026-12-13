@@ -49,7 +49,7 @@ files = [
     "ai_chef.py",
     "ai_generator.py",
     "data_dir.py",
-    "gamification.py",
+    "ingredients.py",
     "json_store.py",
     "meal_planner.py",
     "recipes.py",
@@ -68,11 +68,14 @@ py-modules = [
     "ai_chef",
     "ai_generator",
     "data_dir",
-    "gamification",
+    "ingredients",
     "meal_planner",
     "json_store",
     "recipes",
 ]
+
+[tool.setuptools.package-data]
+"*" = ["recipes.json"]
 
 [build-system]
 requires = ["setuptools>=68.0", "wheel"]

@@ -12,8 +12,29 @@ versioning follows [SemVer](https://semver.org/spec/v2.0.0.html).
 - `OPENAI_BASE_URL` points every AI call at any OpenAI-compatible endpoint, so a local Ollama server works without a key.
 - `python ai_chef.py --photo fridge.jpg` reads food ingredients out of a photo with a vision model, then runs the usual ingredient search on them. `--photo-model` overrides the model for one run. A missing file, an unsupported image type, an unreachable endpoint, and a reply with no ingredients each print one line and exit instead of raising.
 
+### Removed
+
+- Gamification. Streaks, achievements, weekly challenges, and the two menus that
+  showed them are gone; saving a recipe now only saves it.
+
+### Changed
+
+- Typed recipes and starred recipes share one `my_recipes.json` in the data
+  directory, with a `source` field telling them apart. The old
+  `user_recipes.json` and `saved_recipes.json` are merged into it on first read
+  and left on disk. One "My recipes" menu lists and removes both, and "Add a
+  recipe" stays its own menu.
+- The built-in recipe library moved out of `recipes.py` into `recipes.json`,
+  loaded once at import. The file ships with the package and the Docker image.
+
 ### Fixed
 
+- Ingredient matching now normalizes both sides before comparing. Plurals,
+  cut and preparation words (`breast`, `ground`, `diced`, `fillets`), and a
+  small synonym table fold `chicken breast` into `chicken`, so it finds the
+  same recipes. Staples such as salt, oil, and garlic never make a match on
+  their own, recipes are ranked by non-staple coverage, and a query of three or
+  more ingredients drops recipes that share only one of them.
 - Scaling a recipe down to a single unit rendered "1 cups broccoli". Known
   plural units are now singularised when the count is exactly one, using an
   explicit map rather than a "drop the trailing s" rule.

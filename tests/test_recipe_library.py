@@ -6,7 +6,15 @@ entry, a difficulty string that no filter can match, a duplicate name that makes
 rot the way the dependency manifests did.
 """
 
-from recipes import RECIPE_DATABASE, all_cuisines, filter_recipes, get_recipe_by_name
+import pytest
+
+from recipes import (
+    RECIPE_DATABASE,
+    all_cuisines,
+    filter_recipes,
+    get_recipe_by_name,
+    load_recipe_database,
+)
 
 REQUIRED_KEYS = {'name', 'ingredients', 'amounts', 'cook_time', 'difficulty', 'cuisine', 'servings'}
 VALID_DIFFICULTIES = {'easy', 'medium', 'hard'}
@@ -14,6 +22,21 @@ VALID_DIFFICULTIES = {'easy', 'medium', 'hard'}
 
 def test_library_is_not_empty():
     assert len(RECIPE_DATABASE) >= 10
+
+
+def test_missing_recipe_file_reports_its_path(tmp_path):
+    missing = tmp_path / 'recipes.json'
+
+    with pytest.raises(RuntimeError, match=f'Recipe data file not found: {missing}'):
+        load_recipe_database(missing)
+
+
+def test_recipe_file_must_hold_a_list(tmp_path):
+    path = tmp_path / 'recipes.json'
+    path.write_text('{"name": "not a list"}')
+
+    with pytest.raises(RuntimeError, match='must contain a list'):
+        load_recipe_database(path)
 
 
 def test_every_recipe_has_the_required_keys():

@@ -22,9 +22,9 @@ Seven modules, flat and deliberately shallow. No framework, no ORM.
 | ----------------- | -------------------------------------------------------------------------- |
 | `ai_chef.py`      | Entry point. Rich TUI, menu dispatch, user prompts.                        |
 | `ai_generator.py` | OpenAI calls + response parsing (JSON, with a text fallback).              |
-| `recipes.py`      | Recipe data model, ingredient matching, text search, portion scaling.      |
+| `ingredients.py`  | Ingredient name normalization and the staple set used by the matcher.      |
+| `recipes.py`      | Recipe data model, my recipes store, matching, search, scaling; library in `recipes.json`. |
 | `meal_planner.py` | Weekly plans, grocery list generation, CSV/Markdown export.                |
-| `gamification.py` | Streaks, achievements, weekly challenges.                                  |
 | `json_store.py`   | Atomic JSON read/write. All persistence funnels through here.              |
 | `data_dir.py`     | Resolves the per-user data directory (XDG on Linux, App Support on macOS). |
 
@@ -34,8 +34,10 @@ Seven modules, flat and deliberately shallow. No framework, no ORM.
   elsewhere. It writes to a temp file and renames, so a crash mid-write can't
   corrupt state.
 - **User data lives in the data dir, never the repo.** `data_dir.get_data_dir()`
-  is the only thing that should construct a path. The repo-level `*.json` names
-  in `.gitignore` are belt-and-braces for people who ran old versions.
+  is the only thing that should construct a path. Typed and starred recipes
+  share `my_recipes.json`; the old `user_recipes.json` and `saved_recipes.json`
+  are merged into it on first read and left on disk. The repo-level `*.json`
+  names in `.gitignore` are belt-and-braces for people who ran old versions.
 - **The AI path is optional.** Every feature degrades to a working non-AI path
   when `OPENAI_API_KEY` is unset. Don't let a refactor break that.
 - **Parsing is defensive.** Model output is untrusted. `_try_parse_json_recipe`
@@ -83,18 +85,21 @@ If you add a module, add it to both `[tool.mypy] files` and
 
 ## Adding a recipe
 
-Built-in recipes live in `RECIPE_DATABASE` in `recipes.py`. A user-added recipe
-goes to `user_recipes.json` in the data dir via `recipes.py`, and the two are
-merged at read time — so a built-in addition and a user recipe never collide on
-write.
+Built-in recipes live in `recipes.json` next to `recipes.py` and load into
+`RECIPE_DATABASE` at import. A recipe you type in and one you star both go to
+`my_recipes.json` through `MyRecipes`, tagged `typed` or `saved`. Only typed
+entries are merged into the built-in library at read time, so starring a
+built-in never duplicates it. On first read the old `user_recipes.json` and
+`saved_recipes.json` are merged into the new file and left on disk.
 
 Two things to get right, both enforced by `tests/test_recipe_library.py` and
 `tests/test_scaling_amounts.py`:
 
 - **`ingredients` are bare lowercase names with no quantities** — "chicken", not
   "1.5 lbs chicken". `find_recipes_by_ingredients` and the grocery categoriser
-  match on these strings exactly, so a quantity in here silently breaks
-  matching.
+  match on these strings, so a quantity in here silently breaks matching.
+  Matching now folds cut words, plurals, and a small synonym table, and never
+  counts staples (salt, oil, garlic, and friends) as a match on their own.
 - **Quantities live in the `amounts` sidecar**, a dict mapping each ingredient
   name to a quantity string ("1.5 lbs"). `scale_recipe` scales that and renders
   "3 lbs chicken" for display. Every ingredient needs an entry, and each

@@ -1,16 +1,11 @@
-"""Tests for user-defined recipes."""
+"""Tests for MyRecipes, the one store behind typed and starred recipes."""
+
+import json
 
 import pytest
 
 import recipes
-from recipes import (
-    add_user_recipe,
-    all_recipes,
-    filter_recipes,
-    get_recipe_by_name,
-    load_user_recipes,
-    remove_user_recipe,
-)
+from recipes import MyRecipes, all_recipes, filter_recipes, get_recipe_by_name
 
 
 @pytest.fixture
@@ -32,30 +27,64 @@ def _sample(name='My Secret Chili'):
     }
 
 
+def _write(path, entries):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(entries))
+
+
+# ---------------------------------------------------------------------------
+# The collection
+# ---------------------------------------------------------------------------
+
+
 def test_load_returns_empty_when_missing(data_dir):
-    assert load_user_recipes() == []
+    assert MyRecipes().get_all() == []
 
 
 def test_roundtrip_and_merge_into_all_recipes(data_dir):
-    add_user_recipe(_sample())
-    assert [r['name'] for r in load_user_recipes()] == ['My Secret Chili']
+    assert MyRecipes().add_typed(_sample()) is True
+
+    entries = MyRecipes().get_all()
+    assert [entry['name'] for entry in entries] == ['My Secret Chili']
+    assert entries[0]['source'] == 'typed'
+
     assert 'My Secret Chili' in [r['name'] for r in all_recipes()]
     assert len(all_recipes()) == len(recipes.RECIPE_DATABASE) + 1
 
 
-def test_duplicate_names_rejected_case_insensitively(data_dir):
-    assert add_user_recipe(_sample()) is True
-    assert add_user_recipe(_sample(name='my secret chili')) is False
-    assert len(load_user_recipes()) == 1
+def test_duplicate_typed_names_rejected_case_insensitively(data_dir):
+    assert MyRecipes().add_typed(_sample()) is True
+    assert MyRecipes().add_typed(_sample(name='my secret chili')) is False
+    assert len(MyRecipes().get_all()) == 1
 
 
 def test_nameless_recipe_rejected(data_dir):
     with pytest.raises(ValueError):
-        add_user_recipe({'ingredients': ['air']})
+        MyRecipes().add_typed({'ingredients': ['air']})
 
 
-def test_lookup_and_filter_include_user_recipes(data_dir):
-    add_user_recipe(_sample())
+def test_saved_recipe_is_tagged_and_persisted(data_dir):
+    assert MyRecipes().add_saved({'name': 'Beef Tacos', 'cook_time': 20}) is True
+
+    (entry,) = MyRecipes().get_all()
+    assert entry['source'] == 'saved'
+    assert 'saved_at' in entry
+
+
+def test_saved_duplicate_rejected(data_dir):
+    assert MyRecipes().add_saved({'name': 'Beef Tacos'}) is True
+    assert MyRecipes().add_saved({'name': 'beef tacos'}) is False
+    assert len(MyRecipes().get_all()) == 1
+
+
+def test_starring_a_builtin_does_not_duplicate_it_in_the_library(data_dir):
+    MyRecipes().add_saved({'name': 'Beef Tacos'})
+
+    assert len(all_recipes()) == len(recipes.RECIPE_DATABASE)
+
+
+def test_lookup_and_filter_include_typed_recipes(data_dir):
+    MyRecipes().add_typed(_sample())
 
     found = get_recipe_by_name('my secret chili')
     assert found and found['cuisine'] == 'Tex-Mex'
@@ -67,9 +96,75 @@ def test_lookup_and_filter_include_user_recipes(data_dir):
     assert any(m['recipe']['name'] == 'My Secret Chili' for m in matches)
 
 
-def test_remove_user_recipe(data_dir):
-    add_user_recipe(_sample())
-    assert remove_user_recipe('MY SECRET CHILI') is True
-    assert load_user_recipes() == []
-    assert get_recipe_by_name('my secret chili') is None
-    assert remove_user_recipe('nope') is False
+def test_removal_works_for_a_typed_and_a_saved_entry(data_dir):
+    my_recipes = MyRecipes()
+    my_recipes.add_typed(_sample())
+    my_recipes.add_saved({'name': 'Beef Tacos'})
+
+    assert my_recipes.remove('MY SECRET CHILI') is True
+    assert [entry['name'] for entry in my_recipes.get_all()] == ['Beef Tacos']
+
+    assert my_recipes.remove('beef tacos') is True
+    assert my_recipes.get_all() == []
+    assert my_recipes.remove('nope') is False
+
+
+# ---------------------------------------------------------------------------
+# Migrating the old user_recipes.json and saved_recipes.json
+# ---------------------------------------------------------------------------
+
+
+def test_migrates_when_only_saved_recipes_exists(data_dir):
+    _write(data_dir / 'saved_recipes.json', [{'name': 'Beef Tacos', 'saved_at': '2026-01-01'}])
+
+    (entry,) = MyRecipes().get_all()
+
+    assert entry['name'] == 'Beef Tacos'
+    assert entry['source'] == 'saved'
+    assert entry['saved_at'] == '2026-01-01'
+
+
+def test_migrates_when_both_old_files_exist(data_dir):
+    _write(data_dir / 'user_recipes.json', [_sample()])
+    _write(data_dir / 'saved_recipes.json', [{'name': 'Beef Tacos'}])
+
+    entries = MyRecipes().get_all()
+
+    assert [(entry['name'], entry['source']) for entry in entries] == [
+        ('My Secret Chili', 'typed'),
+        ('Beef Tacos', 'saved'),
+    ]
+
+    written = json.loads((data_dir / 'my_recipes.json').read_text())
+    assert [(entry['name'], entry['source']) for entry in written] == [
+        ('My Secret Chili', 'typed'),
+        ('Beef Tacos', 'saved'),
+    ]
+
+
+def test_migration_leaves_the_old_files_on_disk(data_dir):
+    _write(data_dir / 'user_recipes.json', [_sample()])
+    _write(data_dir / 'saved_recipes.json', [{'name': 'Beef Tacos'}])
+
+    MyRecipes().get_all()
+
+    assert (data_dir / 'user_recipes.json').exists()
+    assert (data_dir / 'saved_recipes.json').exists()
+    assert (data_dir / 'my_recipes.json').exists()
+
+
+def test_a_recipe_that_is_both_typed_and_starred_migrates_once(data_dir):
+    _write(data_dir / 'user_recipes.json', [_sample()])
+    _write(data_dir / 'saved_recipes.json', [_sample()])
+
+    entries = MyRecipes().get_all()
+
+    assert [(entry['name'], entry['source']) for entry in entries] == [('My Secret Chili', 'typed')]
+    assert len(json.loads((data_dir / 'my_recipes.json').read_text())) == 1
+
+
+def test_missing_my_recipes_file_does_not_overwrite_an_existing_one(data_dir):
+    MyRecipes().add_typed(_sample())
+    _write(data_dir / 'saved_recipes.json', [{'name': 'Beef Tacos'}])
+
+    assert [entry['name'] for entry in MyRecipes().get_all()] == ['My Secret Chili']
