@@ -8,7 +8,7 @@ license = {text = "MIT"}
 authors = [{name = "Ryan Bahadori", email = "ryanbahadori74@gmail.com"}]
 dependencies = [
     "openai>=3.3,<4",
-    "python-dotenv>=1.2,<2",
+    "python-dotenv>=1.2.2,<2",
     "rich>=15.0,<16",
 ]
 
