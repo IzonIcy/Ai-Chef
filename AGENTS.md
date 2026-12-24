@@ -26,7 +26,7 @@ Seven modules, flat and deliberately shallow. No framework, no ORM.
 | `recipes.py`      | Recipe data model, my recipes store, matching, search, scaling; library in `recipes.json`. |
 | `meal_planner.py` | Weekly plans, grocery list generation, CSV/Markdown export.                |
 | `json_store.py`   | Atomic JSON read/write. All persistence funnels through here.              |
-| `data_dir.py`     | Resolves the per-user data directory (XDG on Linux, App Support on macOS). |
+| `data_dir.py`     | Resolves the per-user data directory (`AI_CHEF_DATA_DIR`, `$XDG_DATA_HOME/ai-chef`, or `~/.local/share/ai-chef`). |
 
 ### Conventions
 

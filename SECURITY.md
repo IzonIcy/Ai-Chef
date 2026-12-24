@@ -7,9 +7,8 @@ fixes.
 
 | Version | Supported           |
 | ------- | ------------------- |
-| 1.2.x   | yes                 |
-| 1.1.x   | security fixes only |
-| < 1.1   | no                  |
+| 2.0.x   | yes                 |
+| < 2.0   | no                  |
 
 ## Reporting a vulnerability
 
@@ -45,9 +44,9 @@ Out of scope:
 
 A few things are deliberate and worth knowing before you report them:
 
-- **User data lives outside the repo**, in the platform data directory
-  (`~/.local/share/ai-chef` on Linux, `~/Library/Application Support/ai-chef` on
-  macOS). `data_dir.get_data_dir()` is the only thing that constructs a path.
+- **User data lives outside the repo**, in `~/.local/share/ai-chef`, or
+  `$XDG_DATA_HOME/ai-chef` when that is set, or `AI_CHEF_DATA_DIR` when set.
+  `data_dir.get_data_dir()` is the only thing that constructs a path.
 - **Writes are atomic.** `json_store` writes to a temp file and renames, so an
   interrupted write can't corrupt state.
 - **The API key is read from the environment or `.env`** and is never written to

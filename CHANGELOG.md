@@ -5,10 +5,9 @@ All notable changes to this project are documented here.
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 versioning follows [SemVer](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [2.0.0] - 2026-12-12
 
 Breaking for anyone who used streaks or achievements: gamification is removed.
-The next release is 2.0.0.
 
 ### Added
 
