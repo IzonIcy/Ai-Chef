@@ -28,7 +28,6 @@ def test_scales_decimals_and_fractions():
 
 def test_fraction_result_rounds_to_two_decimals():
     scaled = scale_recipe({'name': 'Z', 'servings': 3, 'ingredients': ['1/3 cup honey']}, 0.5)
-    # 1/6 * 0.5... actually (1/3)*0.5 = 0.1666.. -> 0.17
     assert scaled['ingredients'][0].startswith('0.17 ')
     assert scaled['servings'] == 2  # 3 * 0.5 = 1.5 -> round() -> 2
 

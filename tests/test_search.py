@@ -63,7 +63,7 @@ def test_search_matches_on_cuisine():
 def test_search_matches_on_ingredient():
     results = search_recipes('ginger')
     assert results
-    assert all('ginger' in r['ingredients'] or 'Ginger' in str(r) for r in results)
+    assert all('ginger' in r['ingredients'] for r in results)
 
 
 def test_search_matches_partial_words():
