@@ -2,13 +2,15 @@
 Recipe database with ingredient-based search functionality
 """
 
+import bisect
 import json
+import os
 import re
 from contextlib import suppress
 from datetime import UTC, datetime
 from pathlib import Path
 
-from data_dir import get_data_dir
+from data_dir import data_dir_path, get_data_dir
 from ingredients import STAPLES, normalize_ingredient
 from json_store import load_json, save_json_atomic
 
@@ -143,9 +145,97 @@ class MyRecipes:
         return entries
 
 
+class _LibrarySnapshot:
+    """One cached view of the merged library and its lazily built indexes."""
+
+    __slots__ = (
+        'source_db',
+        'path',
+        'file_key',
+        'recipes',
+        'by_name',
+        'ingredient_index',
+        'ingredient_postings',
+        'search_vocab',
+        'search_postings',
+    )
+
+    source_db: list[dict]
+    path: Path
+    file_key: tuple
+    recipes: list[dict]
+    by_name: dict[str, dict]
+    ingredient_index: list[tuple[dict, dict[str, str], set[str], set[str]]] | None
+    ingredient_postings: dict[str, tuple[int, ...]] | None
+    search_vocab: dict[str, list[str]] | None
+    search_postings: dict[str, dict[str, tuple[int, ...]]] | None
+
+    def __init__(self, source_db, path, file_key, recipes, by_name):
+        self.source_db = source_db
+        self.path = path
+        self.file_key = file_key
+        self.recipes = recipes
+        self.by_name = by_name
+        self.ingredient_index = None
+        self.ingredient_postings = None
+        self.search_vocab = None
+        self.search_postings = None
+
+
+_cache: _LibrarySnapshot | None = None
+
+
+def _stat_key(path):
+    try:
+        stat = os.stat(path)
+    except OSError:
+        return None
+    return (stat.st_mtime_ns, stat.st_size, stat.st_ino)
+
+
+def _user_file_key(path):
+    key = _stat_key(path)
+    if key is not None:
+        return key
+    return (
+        None,
+        _stat_key(path.parent / 'user_recipes.json'),
+        _stat_key(path.parent / 'saved_recipes.json'),
+    )
+
+
+def _snapshot():
+    global _cache
+    path = data_dir_path() / _MY_RECIPES_FILENAME
+    file_key = _user_file_key(path)
+    database = RECIPE_DATABASE
+    cache = _cache
+    if (
+        cache is not None
+        and cache.source_db is database
+        and len(cache.source_db) == len(database)
+        and cache.path == path
+        and cache.file_key == file_key
+    ):
+        return cache
+
+    recipes = database + MyRecipes().typed()
+    by_name: dict[str, dict] = {}
+    for recipe in recipes:
+        name = recipe.get('name')
+        if isinstance(name, str):
+            by_name.setdefault(name.lower(), recipe)
+    cache = _LibrarySnapshot(database, path, file_key, recipes, by_name)
+    _cache = cache
+    return cache
+
+
 def all_recipes():
-    """Built-in recipes plus the recipes the user typed in."""
-    return RECIPE_DATABASE + MyRecipes().typed()
+    """Built-in recipes plus the recipes the user typed in.
+
+    Returns the cached merged list; callers must not mutate it.
+    """
+    return _snapshot().recipes
 
 
 _LEADING_AMOUNT_RE = re.compile(r'^(\d+(?:\.\d+)?)(?:\s*/\s*(\d+))?(?=\s|$)')
@@ -247,6 +337,38 @@ def scale_recipe(recipe, factor):
     return scaled
 
 
+def _ingredient_index(snapshot):
+    index = snapshot.ingredient_index
+    postings = snapshot.ingredient_postings
+    if index is None or postings is None:
+        entries = []
+        built: dict[str, set[int]] = {}
+        for i, recipe in enumerate(snapshot.recipes):
+            names = {
+                ingredient: normalize_ingredient(ingredient)
+                for ingredient in recipe.get('ingredients', [])
+            }
+            recipe_ingredients = set(names.values())
+            recipe_non_staples = recipe_ingredients - STAPLES
+            entries.append((recipe, names, recipe_ingredients, recipe_non_staples))
+            for normalized in recipe_ingredients:
+                built.setdefault(normalized, set()).add(i)
+        index = entries
+        postings = {normalized: tuple(ids) for normalized, ids in built.items()}
+        snapshot.ingredient_index = index
+        snapshot.ingredient_postings = postings
+    return index, postings
+
+
+def _ingredient_candidates(available, postings):
+    candidate_ids = set()
+    for normalized in available:
+        ids = postings.get(normalized)
+        if ids:
+            candidate_ids.update(ids)
+    return candidate_ids
+
+
 def find_recipes_by_ingredients(available_ingredients):
     """Find recipes that can be made with the available ingredients.
 
@@ -262,18 +384,16 @@ def find_recipes_by_ingredients(available_ingredients):
     Returns:
         list: Recipes sorted by non-staple coverage, then match count
     """
+    snapshot = _snapshot()
+    index, postings = _ingredient_index(snapshot)
     available = {normalize_ingredient(ingredient) for ingredient in available_ingredients}
     available.discard('')
     available_non_staples = available - STAPLES
     strict = len(available_non_staples) >= 3
 
     matches = []
-    for recipe in all_recipes():
-        names = {
-            ingredient: normalize_ingredient(ingredient)
-            for ingredient in recipe.get('ingredients', [])
-        }
-        recipe_ingredients = set(names.values())
+    for i in sorted(_ingredient_candidates(available, postings)):
+        recipe, names, recipe_ingredients, recipe_non_staples = index[i]
         matching = recipe_ingredients & available
         matching_non_staples = matching - STAPLES
 
@@ -283,7 +403,6 @@ def find_recipes_by_ingredients(available_ingredients):
             continue
 
         missing = recipe_ingredients - available
-        recipe_non_staples = recipe_ingredients - STAPLES
         matches.append(
             {
                 'recipe': recipe,
@@ -327,28 +446,53 @@ def _searchable_text(recipe, field):
 _WORD_RE = re.compile(r"[a-z0-9]+(?:[-'][a-z0-9]+)*")
 
 
-def _term_matches(text, term):
-    """True when any word in ``text`` starts with ``term``.
+def _search_index(snapshot):
+    vocab = snapshot.search_vocab
+    postings = snapshot.search_postings
+    if vocab is None or postings is None:
+        built: dict[str, dict[str, set[int]]] = {field: {} for field in _SEARCH_FIELDS}
+        for i, recipe in enumerate(snapshot.recipes):
+            for field in _SEARCH_FIELDS:
+                text = _searchable_text(recipe, field)
+                for word in set(_WORD_RE.findall(text)):
+                    built[field].setdefault(word, set()).add(i)
+        vocab = {field: sorted(words) for field, words in built.items()}
+        postings = {
+            field: {word: tuple(ids) for word, ids in words.items()}
+            for field, words in built.items()
+        }
+        snapshot.search_vocab = vocab
+        snapshot.search_postings = postings
+    return vocab, postings
 
-    Prefix matching, not substring: "asi" finds "Asian" but not "roasting",
-    and "chick" still finds "chicken". Substring matching made short queries
-    return whatever happened to contain the letters.
-    """
-    return any(word.startswith(term) for word in _WORD_RE.findall(text))
+
+def _term_best(term, vocab, postings):
+    """Map recipe index to its best field weight for one prefix term."""
+    best_by_id: dict[int, int] = {}
+    for field in _SEARCH_FIELDS:
+        words = vocab[field]
+        j = bisect.bisect_left(words, term)
+        weight = _SEARCH_WEIGHTS[field]
+        while j < len(words) and words[j].startswith(term):
+            for i in postings[field][words[j]]:
+                if weight > best_by_id.get(i, 0):
+                    best_by_id[i] = weight
+            j += 1
+    return best_by_id
 
 
-def _score_recipe(recipe, terms):
-    """Sum the weights of every (term, field) hit. ``None`` if a term is missing."""
-    total = 0
-    for term in terms:
-        best = 0
-        for field in _SEARCH_FIELDS:
-            if _term_matches(_searchable_text(recipe, field), term):
-                best = max(best, _SEARCH_WEIGHTS[field])
-        if best == 0:
-            return None
-        total += best
-    return total
+def _score_matches(term_best, recipes):
+    """Combine per-term best weights into sorted (score, recipe) pairs."""
+    if len(term_best) == 1:
+        best = term_best[0]
+        scored = [(best[i], recipes[i]) for i in sorted(best)]
+    else:
+        common = set(term_best[0])
+        for best in term_best[1:]:
+            common.intersection_update(best)
+        scored = [(sum(best[i] for best in term_best), recipes[i]) for i in sorted(common)]
+    scored.sort(key=lambda pair: (-pair[0], pair[1]['name'].lower()))
+    return scored
 
 
 def search_recipes(query):
@@ -358,26 +502,28 @@ def search_recipes(query):
     keeps results precise: "chicken rice" finds the one-pan recipe, not every
     chicken dish. An empty query browses everything, sorted by name.
 
+    Terms match word prefixes, not substrings: "asi" finds "Asian" but not
+    "roasting", and "chick" still finds "chicken".
+
     Args:
         query (str): Free text, e.g. "thai", "noodles", "chicken rice"
 
     Returns:
         list: Matching recipes, most relevant first.
     """
+    snapshot = _snapshot()
     terms = query.lower().split()
-    candidates = all_recipes()
-
     if not terms:
-        return sorted(candidates, key=lambda r: r['name'].lower())
+        return sorted(snapshot.recipes, key=lambda r: r['name'].lower())
 
-    scored = []
-    for recipe in candidates:
-        score = _score_recipe(recipe, terms)
-        if score is not None:
-            scored.append((score, recipe))
-
-    scored.sort(key=lambda pair: (-pair[0], pair[1]['name'].lower()))
-    return [recipe for _, recipe in scored]
+    vocab, postings = _search_index(snapshot)
+    term_best = []
+    for term in terms:
+        best_by_id = _term_best(term, vocab, postings)
+        if not best_by_id:
+            return []
+        term_best.append(best_by_id)
+    return [recipe for _, recipe in _score_matches(term_best, snapshot.recipes)]
 
 
 def all_cuisines():
@@ -400,7 +546,7 @@ def filter_recipes(cook_time=None, difficulty=None, dietary=None, cuisine=None, 
     Returns:
         list: Filtered recipes
     """
-    filtered = list(pool) if pool is not None else all_recipes()
+    filtered = list(pool) if pool is not None else list(all_recipes())
 
     if cook_time:
         filtered = [r for r in filtered if r['cook_time'] <= cook_time]
@@ -421,7 +567,4 @@ def filter_recipes(cook_time=None, difficulty=None, dietary=None, cuisine=None, 
 
 def get_recipe_by_name(name):
     """Get a specific recipe by name."""
-    for recipe in all_recipes():
-        if recipe['name'].lower() == name.lower():
-            return recipe
-    return None
+    return _snapshot().by_name.get(name.lower())

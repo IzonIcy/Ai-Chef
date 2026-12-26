@@ -13,13 +13,19 @@ import os
 from pathlib import Path
 
 
-def get_data_dir() -> Path:
-    """Return the user data directory, creating it if needed."""
+def data_dir_path() -> Path:
+    """Return the user data directory path without creating it."""
     override = os.getenv('AI_CHEF_DATA_DIR')
     if override:
-        base = Path(override)
-    else:
-        xdg = os.getenv('XDG_DATA_HOME')
-        base = Path(xdg) / 'ai-chef' if xdg else Path.home() / '.local' / 'share' / 'ai-chef'
+        return Path(override)
+    xdg = os.getenv('XDG_DATA_HOME')
+    if xdg:
+        return Path(xdg) / 'ai-chef'
+    return Path.home() / '.local' / 'share' / 'ai-chef'
+
+
+def get_data_dir() -> Path:
+    """Return the user data directory, creating it if needed."""
+    base = data_dir_path()
     base.mkdir(parents=True, exist_ok=True)
     return base

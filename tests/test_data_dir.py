@@ -2,6 +2,7 @@
 
 import json
 
+from data_dir import data_dir_path
 from meal_planner import MealPlanner, PantryManager
 from recipes import MyRecipes
 
@@ -50,3 +51,17 @@ def test_xdg_data_home_respected(tmp_path, monkeypatch):
     xdg_file = tmp_path / 'xdg' / 'ai-chef' / 'meal_plans.json'
     assert xdg_file.exists()
     assert isinstance(json.loads(xdg_file.read_text()), dict)
+
+
+def test_data_dir_path_does_not_create_the_directory(tmp_path, monkeypatch):
+    monkeypatch.setenv('AI_CHEF_DATA_DIR', str(tmp_path / 'missing'))
+
+    assert data_dir_path() == tmp_path / 'missing'
+    assert not (tmp_path / 'missing').exists()
+
+
+def test_data_dir_path_respects_xdg(tmp_path, monkeypatch):
+    monkeypatch.delenv('AI_CHEF_DATA_DIR', raising=False)
+    monkeypatch.setenv('XDG_DATA_HOME', str(tmp_path / 'xdg'))
+
+    assert data_dir_path() == tmp_path / 'xdg' / 'ai-chef'

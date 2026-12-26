@@ -72,6 +72,17 @@ def test_search_matches_partial_words():
     assert 'Garlic Chicken and Rice' in [r['name'] for r in results]
 
 
+def test_search_keeps_apostrophe_tokens_whole(tmp_path, monkeypatch):
+    monkeypatch.setenv('AI_CHEF_DATA_DIR', str(tmp_path / 'data'))
+    recipe = dict(_USER_RECIPE)
+    recipe['name'] = "Chef's Casserole"
+    recipe['instructions'] = ["Use the chef's oven"]
+    assert MyRecipes().add_typed(recipe) is True
+
+    assert [r['name'] for r in search_recipes("chef's")] == ["Chef's Casserole"]
+    assert [r['name'] for r in search_recipes('chef')] == ["Chef's Casserole"]
+
+
 def test_search_matches_on_instruction_text():
     results = search_recipes('wok')
     assert 'Chicken Stir-Fry with Broccoli' in [r['name'] for r in results]
@@ -114,6 +125,21 @@ def test_search_ranks_name_matches_above_ingredient_matches(tmp_path, monkeypatc
 
 def test_search_with_no_match_returns_empty_list():
     assert search_recipes('zzzzznotarecipe') == []
+
+
+def test_search_ties_are_sorted_by_name():
+    names = [r['name'] for r in search_recipes('rice')]
+
+    assert names == [
+        'Garlic Chicken and Rice',
+        'One-Pan Chicken Broccoli Rice',
+        'Teriyaki Salmon Rice Bowl',
+        'Chicken Tikka Masala',
+        'Chickpea and Spinach Curry',
+        'Veggie Buddha Bowl',
+        'Chicken Stir-Fry with Broccoli',
+        'Tofu Vegetable Stir-Fry',
+    ]
 
 
 def test_search_with_empty_query_returns_everything_sorted_by_name():

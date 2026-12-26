@@ -180,3 +180,89 @@ def test_a_recipe_whose_only_ingredient_is_a_cut_word_can_be_found(data_dir):
     matches = recipes.find_recipes_by_ingredients(['steak'])
     names = [match['recipe']['name'] for match in matches]
     assert 'Steak Night' in names
+
+
+# ---------------------------------------------------------------------------
+# Cached library and indexes
+# ---------------------------------------------------------------------------
+
+
+def test_cache_sees_an_added_typed_recipe(data_dir):
+    assert 'My Secret Chili' not in [r['name'] for r in all_recipes()]
+
+    MyRecipes().add_typed(_sample())
+
+    assert 'My Secret Chili' in [r['name'] for r in all_recipes()]
+    assert get_recipe_by_name('my secret chili') is not None
+
+
+def test_cache_sees_a_removed_recipe(data_dir):
+    my_recipes = MyRecipes()
+    my_recipes.add_typed(_sample())
+    assert get_recipe_by_name('my secret chili') is not None
+
+    assert my_recipes.remove('my secret chili') is True
+
+    assert get_recipe_by_name('my secret chili') is None
+    assert 'My Secret Chili' not in [r['name'] for r in all_recipes()]
+
+
+def test_cache_sees_a_direct_file_edit(data_dir):
+    MyRecipes().add_typed(_sample())
+    assert get_recipe_by_name('my secret chili') is not None
+
+    path = data_dir / 'my_recipes.json'
+    entries = json.loads(path.read_text())
+    entries[0]['name'] = 'My Secret Chila'
+    path.write_text(json.dumps(entries))
+
+    assert get_recipe_by_name('my secret chili') is None
+    assert get_recipe_by_name('my secret chila') is not None
+
+
+def test_cache_sees_legacy_migration_files(data_dir):
+    assert all_recipes() == recipes.RECIPE_DATABASE
+
+    _write(data_dir / 'user_recipes.json', [_sample()])
+
+    assert get_recipe_by_name('my secret chili') is not None
+
+
+def test_cache_sees_a_replaced_database(data_dir, monkeypatch):
+    assert get_recipe_by_name('Beef Tacos') is not None
+
+    monkeypatch.setattr('recipes.RECIPE_DATABASE', [])
+
+    assert get_recipe_by_name('Beef Tacos') is None
+    assert all_recipes() == []
+
+
+def test_cache_ignores_saved_recipes(data_dir):
+    assert len(all_recipes()) == len(recipes.RECIPE_DATABASE)
+
+    MyRecipes().add_saved({'name': 'Beef Tacos'})
+
+    assert len(all_recipes()) == len(recipes.RECIPE_DATABASE)
+    assert get_recipe_by_name('Beef Tacos') is not None
+
+
+def test_ingredient_index_sees_an_added_recipe(data_dir):
+    assert not any(
+        match['recipe']['name'] == 'My Secret Chili'
+        for match in recipes.find_recipes_by_ingredients(['beans'])
+    )
+
+    MyRecipes().add_typed(_sample())
+
+    assert any(
+        match['recipe']['name'] == 'My Secret Chili'
+        for match in recipes.find_recipes_by_ingredients(['beans'])
+    )
+
+
+def test_filter_result_does_not_clear_the_cache(data_dir):
+    result = filter_recipes()
+    result.clear()
+
+    assert all_recipes()
+    assert get_recipe_by_name('Beef Tacos') is not None

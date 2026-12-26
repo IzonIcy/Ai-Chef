@@ -2,6 +2,7 @@
 
 from recipes import (
     RECIPE_DATABASE,
+    MyRecipes,
     filter_recipes,
     find_recipes_by_ingredients,
     get_recipe_by_name,
@@ -92,6 +93,26 @@ def test_a_cut_word_does_not_change_the_match():
 
 def test_staples_alone_return_nothing():
     assert find_recipes_by_ingredients(['salt', 'oil']) == []
+
+
+def test_plural_ingredient_matches_singular_recipe_name():
+    results = find_recipes_by_ingredients(['tomatoes'])
+
+    assert 'Creamy Tomato Soup' in {r['recipe']['name'] for r in results}
+
+
+def test_synonym_ingredient_matches_recipe_name():
+    results = find_recipes_by_ingredients(['olive oil', 'broccoli'])
+
+    names = {r['recipe']['name'] for r in results}
+    assert 'Chicken Stir-Fry with Broccoli' in names  # lists "oil"
+    assert 'Vegetarian Pasta Primavera' in names  # lists "olive oil"
+
+
+def test_cut_word_and_synonym_combine():
+    results = find_recipes_by_ingredients(['chicken breast', 'chicken broth'])
+
+    assert 'Garlic Chicken and Rice' in {r['recipe']['name'] for r in results}
 
 
 # ---------------------------------------------------------------------------
@@ -216,3 +237,26 @@ def test_get_recipe_by_name_returns_none_for_unknown_recipe():
 
 def test_get_recipe_by_name_returns_none_for_empty_string():
     assert get_recipe_by_name('') is None
+
+
+def test_get_recipe_by_name_prefers_the_builtin_when_a_user_recipe_reuses_the_name(
+    tmp_path, monkeypatch
+):
+    monkeypatch.setenv('AI_CHEF_DATA_DIR', str(tmp_path / 'data'))
+    MyRecipes().add_typed(
+        {
+            'name': 'Beef Tacos',
+            'ingredients': ['unicorn meat'],
+            'cook_time': 5,
+            'difficulty': 'easy',
+            'cuisine': 'Mexican',
+            'dietary': [],
+            'servings': 1,
+            'instructions': ['Assemble'],
+        }
+    )
+
+    recipe = get_recipe_by_name('beef tacos')
+
+    assert recipe is not None
+    assert 'unicorn meat' not in recipe['ingredients']
