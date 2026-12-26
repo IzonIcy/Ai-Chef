@@ -24,7 +24,7 @@ def _block_prompts(monkeypatch):
     monkeypatch.setattr(ai_chef.os, 'getenv', lambda name, default=None: default)
 
 
-def _output(monkeypatch, capsys):
+def _output(monkeypatch):
     """Route Rich output to a capturable buffer and return the text."""
     from io import StringIO
 
@@ -37,7 +37,7 @@ def _output(monkeypatch, capsys):
 
 def test_ai_recipe_menu_returns_early_without_api_key(monkeypatch):
     _block_prompts(monkeypatch)
-    buffer = _output(monkeypatch, None)
+    buffer = _output(monkeypatch)
 
     ai_chef.ai_recipe_menu()
 
@@ -46,7 +46,7 @@ def test_ai_recipe_menu_returns_early_without_api_key(monkeypatch):
 
 def test_cooking_tips_menu_returns_early_without_api_key(monkeypatch):
     _block_prompts(monkeypatch)
-    buffer = _output(monkeypatch, None)
+    buffer = _output(monkeypatch)
 
     ai_chef.ai_cooking_tips_menu()
 
@@ -58,7 +58,7 @@ def test_cooking_tips_menu_returns_early_without_api_key(monkeypatch):
 
 def test_substitutions_menu_returns_early_without_api_key(monkeypatch):
     _block_prompts(monkeypatch)
-    buffer = _output(monkeypatch, None)
+    buffer = _output(monkeypatch)
 
     ai_chef.ingredient_substitutions_menu()
 

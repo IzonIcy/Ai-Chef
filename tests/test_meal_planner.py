@@ -359,9 +359,17 @@ def test_pantry_expiring_items_sorted_by_days_left(tmp_path, clock):
 
 
 def test_pantry_expiring_items_skips_malformed_dates(tmp_path, clock):
-    pantry = PantryManager(filename=str(tmp_path / 'pantry.json'))
-    with pytest.raises(ValueError, match='YYYY-MM-DD'):
-        pantry.add_item('milk', expires_on='not-a-date')
+    path = tmp_path / 'pantry.json'
+    path.write_text(
+        json.dumps(
+            [
+                {'name': 'Milk', 'quantity': 1, 'unit': 'item', 'expires_on': 'not-a-date'},
+                {'name': 'Eggs', 'quantity': 1, 'unit': 'item', 'expires_on': '2026-01-07'},
+            ]
+        )
+    )
+    pantry = PantryManager(filename=str(path))
 
-    # Malformed dates are rejected at add time, so nothing expires
-    assert pantry.get_expiring_items() == []
+    expiring = pantry.get_expiring_items(within_days=3)
+
+    assert [e['name'] for e in expiring] == ['Eggs']
